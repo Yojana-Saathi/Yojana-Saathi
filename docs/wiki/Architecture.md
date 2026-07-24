@@ -6,30 +6,7 @@
 
 ## 📐 System Overview
 
-```
-┌──────────────────────────────────────────────────────────┐
-│                      Browser (User)                       │
-└────────────┬─────────────────────────────┬───────────────┘
-             │                             │
-       ┌─────▼──────┐              ┌──────▼──────┐
-       │   Vercel   │              │   Render    │
-       │  Next.js   │◄── HTTP ───► │   FastAPI   │
-       │  Frontend  │   /api/*     │   Backend   │
-       └─────┬──────┘              └──────┬──────┘
-             │                            │
-             │                     ┌──────▼──────────┐
-             │                     │  Agent Pipeline  │
-             │                     │  5 agents total  │
-             │                     └──────┬──────────┘
-             │                            │
-       ┌─────┴────────────────────────────┴─────────────┐
-       │               Supabase (PostgreSQL)              │
-       │  ┌──────────┐  ┌──────────┐  ┌───────────────┐ │
-       │  │ 7 Tables │  │ 22 RLS   │  │ 2 Edge Fns    │ │
-       │  │          │  │ Policies │  │   (Deno)      │ │
-       │  └──────────┘  └──────────┘  └───────────────┘ │
-       └──────────────────────────────────────────────────┘
-```
+![System Architecture](assets/architecture.svg)
 
 ---
 
@@ -76,6 +53,8 @@ Edge Function: on-scheme-change
 ---
 
 ## 🤖 Agent Pipeline
+
+![Agent Pipeline](assets/pipeline.svg)
 
 | Step | Agent | File | Responsibility |
 |------|-------|------|----------------|

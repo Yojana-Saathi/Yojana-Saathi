@@ -60,25 +60,8 @@ A full-stack platform that bridges Indian citizens with welfare schemes. Submit 
 
 ## 📂 Project Structure
 
-\\\
-Yojana-Saathi/
-├── Backend/                  # FastAPI application
-│   ├── main.py               # 18 API endpoints
-│   ├── agents/               # Pipeline agents (7)
-│   ├── core/                 # Auth, guardrails, config
-│   ├── llm/                  # Groq client
-│   ├── models/               # Pydantic models
-│   └── data/                 # Scheme definitions
-├── frontend/                 # Next.js application
-│   ├── app/                  # App Router (4 route groups)
-│   ├── components/           # React components (20+)
-│   ├── contexts/             # Auth context
-│   ├── hooks/                # useAuth
-│   └── lib/                  # API client, Supabase, utils
-├── supabase/
-│   ├── migrations/           # 4 consolidated SQL migrations
-│   └── functions/            # 2 Deno edge functions
-└── docs/wiki/                # Wiki source
+![Project Structure](assets/project-structure.svg)
+
 ---
 
 ## 📖 Next Steps
