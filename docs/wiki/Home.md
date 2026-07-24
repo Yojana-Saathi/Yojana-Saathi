@@ -1,10 +1,10 @@
 ﻿> **योजना साथी** — Government Welfare Scheme Eligibility Engine
 
-A full-stack platform that bridges Indian citizens with welfare schemes. Submit a single profile and instantly discover which of 20+ central and state schemes you qualify for — ranked by value, with missing-document detection and auto-drafted application letters.
+A full-stack platform that bridges Indian citizens with welfare schemes. Submit a single profile and instantly discover which of 4,702+ central and state schemes you qualify for — ranked by value, with missing-document detection and auto-drafted application letters.
 
 | Statistic | |
 |-----------|-|
-| ⚡ Schemes | 20+ across 8 categories |
+| ⚡ Schemes | 4,702 across 8 categories |
 | 🗄️ Database | 7 PostgreSQL tables |
 | 📡 API | 18 endpoints |
 | 🔐 RLS | 22 policies |
