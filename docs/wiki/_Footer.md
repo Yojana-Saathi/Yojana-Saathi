@@ -1,5 +1,5 @@
 <div class="ys-footer">
-  <div class="ys-footer-wave"><svg viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0,30 C240,60 480,0 720,30 C960,60 1200,0 1440,30 L1440,60 L0,60 Z" fill="rgba(255,255,255,0.04)"></path></svg></div>
+  <div class="ys-footer-glow"></div>
   <div class="ys-footer-content">
     <div class="ys-footer-brand">
       <span class="ys-footer-logo">॥ योजना साथी ॥</span>
@@ -32,8 +32,16 @@
   50% { background-position: 100% 50%; }
   100% { background-position: 0% 50%; }
 }
-.ys-footer-wave { height: 20px; overflow: hidden; }
-.ys-footer-wave svg { width: 100%; height: 100%; display: block; }
+.ys-footer-glow {
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #0ea5e9, #06b6d4, #0ea5e9, transparent);
+  background-size: 200% 100%;
+  animation: ys-glow-sweep 4s ease-in-out infinite;
+}
+@keyframes ys-glow-sweep {
+  0% { background-position: -100% 0; }
+  100% { background-position: 200% 0; }
+}
 .ys-footer-content {
   padding: 1.25rem 1.5rem;
   text-align: center;

@@ -14,7 +14,7 @@
       <span>🐍 FastAPI + Next.js</span>
     </div>
   </div>
-  <div class="ys-wave"><svg viewBox="0 0 1440 100" preserveAspectRatio="none"><path d="M0,50 C360,100 720,0 1080,50 C1260,75 1350,60 1440,50 L1440,100 L0,100 Z" fill="rgba(255,255,255,0.06)"></path><path d="M0,60 C360,20 720,80 1080,40 C1260,25 1350,45 1440,60 L1440,100 L0,100 Z" fill="rgba(255,255,255,0.04)"></path></svg></div>
+  
 </div>
 
 <style>
@@ -109,15 +109,6 @@
   border-radius: 20px;
   border: 1px solid rgba(255,255,255,0.08);
 }
-.ys-wave {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 40px;
-  z-index: 1;
-}
-.ys-wave svg { width: 100%; height: 100%; display: block; }
 
 .ys-section { margin: 2.5rem 0; }
 .ys-section h2 {
