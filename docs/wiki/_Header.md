@@ -1,1 +1,1 @@
-![Header](https://raw.githubusercontent.com/Yojana-Saathi/Yojana-Saathi.wiki/master/assets/header.svg)
+![Header](https://raw.githubusercontent.com/wiki/Yojana-Saathi/Yojana-Saathi/assets/header.svg)
