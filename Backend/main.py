@@ -1339,13 +1339,21 @@ RULES:
 
     @app.get("/api/health", response_model=HealthResponse)
     async def health(request: Request) -> HealthResponse:
-        # Ping Supabase to prevent project from pausing due to inactivity
+        # Ping primary Supabase to prevent project from pausing due to inactivity
         try:
             supabase = get_service_role_client()
             if supabase:
                 supabase.table("schemes").select("id").limit(1).execute()
         except Exception as e:
-            logger.warning("Supabase keep-alive ping failed in health check", error=str(e))
+            logger.warning("Primary Supabase keep-alive ping failed in health check", error=str(e))
+            
+        # Ping Interview Ace Supabase project to prevent it from pausing too
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=5) as client:
+                await client.get("https://hlnktgwunsoeobtbbfvz.supabase.co/auth/v1/health")
+        except Exception as e:
+            logger.warning("Interview Ace Supabase keep-alive ping failed", error=str(e))
             
         return HealthResponse(status="ok", agents_online=list(AGENTS_ONLINE))
 
