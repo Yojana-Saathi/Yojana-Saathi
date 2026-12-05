@@ -472,7 +472,7 @@ function SchemesDirectoryContent() {
             {totalPages > 1 && (
               <nav
                 aria-label="Schemes pagination"
-                className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-ink-navy/12 bg-surface-elevated p-4 sm:flex-row"
+                className="mt-10 mb-14 sm:mb-0 flex flex-col items-center justify-between gap-4 rounded-2xl border border-ink-navy/12 bg-surface-elevated p-4 sm:flex-row"
               >
                 {/* Page Number Buttons */}
                 <div className="flex flex-wrap items-center justify-center gap-1.5">

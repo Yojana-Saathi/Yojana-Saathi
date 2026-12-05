@@ -14,6 +14,15 @@ export default function SchemeDetailPage() {
 
   const [scheme, setScheme] = useState<Scheme | null>(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  const handleShare = () => {
+    if (typeof window === "undefined") return;
+    navigator.clipboard?.writeText(window.location.href).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }).catch(() => {});
+  };
 
   useEffect(() => {
     let active = true;
@@ -82,20 +91,30 @@ export default function SchemeDetailPage() {
     : ["Aadhaar Card", "Bank Passbook", "Residence / Income Certificate"];
 
   return (
-    <div className="min-h-screen bg-warm-paper py-8 sm:py-12">
+    <div className="min-h-screen bg-warm-paper py-8 pb-24 sm:py-12 sm:pb-16">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        {/* Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs sm:text-sm text-slate-blue">
-          <Link href="/" className="hover:text-chakra-blue transition-colors">
-            Home
-          </Link>
-          <span aria-hidden="true">/</span>
-          <Link href="/schemes" className="hover:text-chakra-blue transition-colors">
-            Schemes
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="truncate font-medium text-ink-navy">{title}</span>
-        </nav>
+        {/* Breadcrumb + Share */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-slate-blue min-w-0">
+            <Link href="/" className="hover:text-chakra-blue transition-colors shrink-0">
+              Home
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link href="/schemes" className="hover:text-chakra-blue transition-colors shrink-0">
+              Schemes
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="truncate font-medium text-ink-navy">{title}</span>
+          </nav>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-ink-navy/15 bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-ink-navy hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
+          >
+            {copied ? "✓ Link copied" : "Share scheme"}
+          </button>
+        </div>
 
         {/* Header Card */}
         <div className="rounded-2xl border border-ink-navy/12 bg-surface-elevated p-6 sm:p-8 shadow-xs">
