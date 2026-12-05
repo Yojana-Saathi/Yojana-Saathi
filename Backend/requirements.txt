@@ -33,5 +33,5 @@ pytest-asyncio==1.4.0
 
 # --- Supabase & Document Agent dependencies ---
 supabase==2.31.0
-pyjwt[crypto]==2.13.0
+pyjwt[crypto]==2.15.0
 python-multipart==0.0.31
