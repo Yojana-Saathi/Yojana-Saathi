@@ -1,127 +1,266 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import { Button } from "@/components/ui/button";
+import { HeroMatchEngine } from "@/components/landing/hero-match-engine";
+import { SITE_STATS } from "@/lib/site-stats";
+import { useAccessibility } from "@/contexts/AccessibilityContext";
 
+gsap.registerPlugin(ScrollTrigger, useGSAP);
+
+const HERO_COPY = {
+  en: {
+    pill: "Independent Civic Tech · 28 States & 8 Union Territories",
+    line1: "Thousands of schemes.",
+    line2Prefix: "Know which you ",
+    qualifyWord: "qualify",
+    line2Suffix: " for.",
+    subtitle: `India runs ${SITE_STATS.totalSchemesDisplay} central and state welfare schemes across ${SITE_STATS.statesAndUTsDisplay} states & UTs. Share your profile once — our deterministic rule engine matches you instantly.`,
+    ctaPrimary: "Find Your Schemes",
+    ctaSecondary: "Browse All Schemes",
+    trust: [
+      "Deterministic rules — zero AI guesswork",
+      "Encrypted & private",
+      "MIT open source",
+    ],
+  },
+  hi: {
+    pill: "स्वतंत्र नागरिक मंच · 28 राज्य और 8 केंद्र शासित प्रदेश",
+    line1: "हज़ारों सरकारी योजनाएँ।",
+    line2Prefix: "जानिए आप किनके ",
+    qualifyWord: "पात्र",
+    line2Suffix: " हैं।",
+    subtitle: `भारत के ${SITE_STATS.statesAndUTsDisplay} राज्यों और केंद्र शासित प्रदेशों में ${SITE_STATS.totalSchemesDisplay} से अधिक योजनाएँ। एक बार जानकारी दें — सटीक पात्रता जाँचें।`,
+    ctaPrimary: "अपनी योजनाएँ खोजें",
+    ctaSecondary: "सभी योजनाएँ देखें",
+    trust: [
+      "नियम-आधारित सटीक जाँच",
+      "एन्क्रिप्टेड और सुरक्षित",
+      "ओपन-सोर्स",
+    ],
+  },
+} as const;
 
 export function Hero() {
   const sectionRef = useRef<HTMLElement>(null);
+  const { lang } = useAccessibility();
+  const copy = HERO_COPY[lang];
 
-  useEffect(() => {
-    try {
-      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-      if (mq.matches) return;
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
 
-      const heroEls = sectionRef.current?.querySelectorAll(".hero-badge, .hero-headline, .hero-subtitle, .hero-cta, .hero-trust");
-      if (heroEls?.length) gsap.killTweensOf(heroEls);
-      const ctx = gsap.context(() => {
-        gsap.fromTo(".hero-badge", { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out", clearProps: "all" });
-        gsap.fromTo(".hero-headline", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, delay: 0.15, ease: "power2.out", clearProps: "all" });
-        gsap.fromTo(".hero-subtitle", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, delay: 0.35, ease: "power2.out", clearProps: "all" });
-        gsap.fromTo(".hero-cta", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, delay: 0.5, ease: "power2.out", clearProps: "all", stagger: 0.1 });
-        gsap.fromTo(".hero-trust", { opacity: 0 }, { opacity: 1, duration: 0.5, delay: 0.7, ease: "power2.out", clearProps: "all" });
-      }, sectionRef);
-      return () => ctx.revert();
-    } catch { return; }
-  }, []);
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          ".hero-word-inner",
+          { yPercent: 110, opacity: 0 },
+          {
+            yPercent: 0,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.1,
+            ease: "power3.out",
+            clearProps: "transform",
+          }
+        );
+
+        gsap.fromTo(
+          ".qualify-underline-path",
+          { strokeDashoffset: 260 },
+          {
+            strokeDashoffset: 0,
+            duration: 0.9,
+            delay: 0.45,
+            ease: "power2.out",
+          }
+        );
+
+        gsap.to(".hero-chakra-bg", {
+          rotation: 360,
+          duration: 90,
+          repeat: -1,
+          ease: "none",
+          transformOrigin: "50% 50%",
+        });
+      });
+
+      mm.add(
+        "(min-width: 1024px) and (prefers-reduced-motion: no-preference)",
+        () => {
+          gsap.to(".hero-chakra-scroll", {
+            scale: 1.25,
+            rotation: 45,
+            opacity: 0.16,
+            ease: "none",
+            scrollTrigger: {
+              trigger: sectionRef.current,
+              start: "top top",
+              end: "bottom top",
+              scrub: 0.6,
+            },
+          });
+        }
+      );
+
+      return () => mm.revert();
+    },
+    { scope: sectionRef }
+  );
 
   return (
-    <section ref={sectionRef} className="relative overflow-hidden">
-      {/* Background ornament — subtle lotus geometry */}
-      <div className="pointer-events-none absolute -right-40 -top-40 h-[500px] w-[500px] opacity-[0.03]">
-        <svg viewBox="0 0 500 500" fill="none" aria-hidden="true">
-          <circle cx="250" cy="250" r="200" stroke="#0B1E3D" strokeWidth="2" />
-          <circle cx="250" cy="250" r="160" stroke="#0B1E3D" strokeWidth="1.5" strokeDasharray="8 8" />
-          <circle cx="250" cy="250" r="240" stroke="#0B1E3D" strokeWidth="1" strokeDasharray="4 12" />
-          <path d="M250 50 Q 300 150 250 250 Q 200 150 250 50Z" fill="#F2641A" opacity="0.3" />
-          <path d="M250 450 Q 300 350 250 250 Q 200 350 250 450Z" fill="#F2641A" opacity="0.3" />
-          <path d="M50 250 Q 150 200 250 250 Q 150 300 50 250Z" fill="#F2641A" opacity="0.3" />
-          <path d="M450 250 Q 350 200 250 250 Q 350 300 450 250Z" fill="#F2641A" opacity="0.3" />
+    <section
+      ref={sectionRef}
+      className="relative flex min-h-[calc(100svh-67px)] items-center overflow-hidden bg-warm-paper py-8 sm:py-12"
+    >
+      {/* Oversized 24-Spoke Ashoka-Inspired Chakra Backdrop (navy 11% + thin saffron ring) */}
+      <div
+        className="hero-chakra-scroll pointer-events-none absolute -right-[340px] top-1/2 h-[960px] w-[960px] -translate-y-1/2 opacity-[0.11]"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 960 960" className="hero-chakra-bg h-full w-full" fill="none">
+          <circle cx="480" cy="480" r="452" stroke="#163A70" strokeWidth="3.5" />
+          <circle cx="480" cy="480" r="424" stroke="#FF9933" strokeWidth="2.5" />
+          <circle cx="480" cy="480" r="372" stroke="#163A70" strokeWidth="1.2" strokeDasharray="6 10" />
+          <circle cx="480" cy="480" r="96" stroke="#163A70" strokeWidth="2.5" />
+          {Array.from({ length: 24 }).map((_, i) => {
+            const angle = (i * 15 * Math.PI) / 180;
+            const x1 = 480 + Math.cos(angle) * 96;
+            const y1 = 480 + Math.sin(angle) * 96;
+            const x2 = 480 + Math.cos(angle) * 452;
+            const y2 = 480 + Math.sin(angle) * 452;
+            return (
+              <line
+                key={i}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#163A70"
+                strokeWidth="1.8"
+              />
+            );
+          })}
         </svg>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pb-20 lg:px-8 lg:pb-24 lg:pt-16">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_auto] lg:gap-20">
-          {/* Left — text */}
-          <div className="flex flex-col justify-center">
-            <div className="hero-badge mb-4 inline-flex items-center gap-1.5 rounded-full border border-signal-orange/20 bg-signal-orange/5 px-3 py-1 text-xs font-medium text-signal-orange">
-              <span className="h-1.5 w-1.5 rounded-full bg-signal-orange" />
-              Open-source civic tech
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-10">
+          {/* Left Editorial Headline */}
+          <div className="lg:col-span-6 space-y-5">
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-ink-navy/15 bg-surface-elevated px-3.5 py-1.5 text-xs font-semibold text-ink-navy shadow-2xs">
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                <span className="h-2 w-2 rounded-full bg-saffron" />
+                <span className="h-2 w-2 rounded-full bg-chakra-blue" />
+                <span className="h-2 w-2 rounded-full bg-india-green" />
+              </span>
+              <span>{copy.pill}</span>
             </div>
 
-            <h1 className="hero-headline font-display text-4xl font-semibold leading-[1.15] tracking-tight text-ink-navy sm:text-5xl lg:text-6xl">
-              Thousands of schemes.
-              <br />
-              <span className="text-signal-orange">Billions unclaimed.</span>
+            <h1 className="font-display text-[clamp(2.5rem,5.2vw,4.75rem)] font-semibold leading-[1.08] tracking-tight text-ink-navy text-balance">
+              <span className="block overflow-hidden">
+                <span className="hero-word-inner inline-block">{copy.line1}</span>
+              </span>
+              <span className="block overflow-hidden">
+                <span className="hero-word-inner inline-block">
+                  {copy.line2Prefix}
+                  <span className="relative inline-block pb-2.5">
+                    {copy.qualifyWord}
+                    <svg
+                      className="pointer-events-none absolute bottom-0 left-0 h-2.5 w-full"
+                      viewBox="0 0 240 12"
+                      fill="none"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <linearGradient id="tricolorLine" x1="0" y1="0" x2="240" y2="0" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stopColor="#FF9933" />
+                          <stop offset="35%" stopColor="#FF9933" />
+                          <stop offset="50%" stopColor="#163A70" />
+                          <stop offset="65%" stopColor="#138808" />
+                          <stop offset="100%" stopColor="#138808" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        className="qualify-underline-path"
+                        d="M 2 7 Q 120 2, 238 7"
+                        stroke="url(#tricolorLine)"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray="260"
+                        strokeDashoffset="0"
+                      />
+                    </svg>
+                  </span>
+                  {copy.line2Suffix}
+                </span>
+              </span>
             </h1>
 
-            <p className="hero-subtitle mt-4 max-w-lg text-base leading-relaxed text-slate-blue sm:text-lg">
-              India runs over a thousand welfare schemes across central and state governments.
-              Discovery is the barrier — not eligibility. Tell us about yourself once.
-              We&apos;ll find every scheme you qualify for.
+            <p className="max-w-xl text-base leading-relaxed text-slate-blue sm:text-lg">
+              {copy.subtitle}
             </p>
 
-            <div className="hero-cta mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button href="/register" size="lg">
-                Find your schemes
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12h14M12 5l7 7-7 7" />
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
+              <Button href="/register" variant="primary" size="lg">
+                {copy.ctaPrimary}
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M12 5l7 7-7 7" />
                 </svg>
               </Button>
               <Button href="/schemes" variant="outline" size="lg">
-                Browse all schemes
+                {copy.ctaSecondary}
               </Button>
             </div>
 
-            <div className="hero-trust mt-6 flex items-center gap-4 text-xs text-slate-blue-400">
-              <span className="flex items-center gap-1">
-                <svg className="h-3.5 w-3.5 text-verified-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                No LLM — deterministic
-              </span>
-              <span className="flex items-center gap-1">
-                <svg className="h-3.5 w-3.5 text-verified-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-                Your data stays private
-              </span>
-              <span className="flex items-center gap-1">
-                <svg className="h-3.5 w-3.5 text-verified-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                </svg>
-                Open source
-              </span>
-            </div>
+            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-ink-navy/85">
+              {copy.trust.map((item) => (
+                <li key={item} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <svg
+                    className="h-4 w-4 shrink-0 text-india-green"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Right — AI Code illustration */}
-          <div className="relative flex items-center">
-            {/* Ring accent */}
-            <div className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 animate-[spin_30s_linear_infinite] opacity-15">
-              <svg viewBox="0 0 200 200" fill="none" className="h-full w-full">
-                <circle cx="100" cy="100" r="90" stroke="#F97316" strokeWidth="1" strokeDasharray="6 8" />
-                <circle cx="100" cy="100" r="70" stroke="#14213D" strokeWidth="0.5" opacity="0.5" />
-                <circle cx="100" cy="100" r="50" stroke="#F97316" strokeWidth="0.5" strokeDasharray="3 6" opacity="0.4" />
-              </svg>
-            </div>
-            {/* Corner dots */}
-            <div className="pointer-events-none absolute -bottom-4 -left-4 flex gap-2 opacity-20">
-              <span className="h-1.5 w-1.5 rounded-full bg-signal-orange" />
-              <span className="h-1.5 w-1.5 rounded-full bg-ink-navy" />
-              <span className="h-1.5 w-1.5 rounded-full bg-signal-orange" />
-            </div>
-            {/* Main illustration - loader video */}
-            <div className="relative w-[700px] max-w-full">
-              <video
-                src="/assets/loader.mp4"
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="w-full"
-              />
+          {/* Right Live Interactive Match Engine with Faint Tricolor Aura */}
+          <div className="relative lg:col-span-6">
+            <div
+              className="pointer-events-none absolute -left-8 -top-8 h-64 w-64 rounded-full opacity-20 blur-3xl"
+              style={{ background: "radial-gradient(circle, #FF9933 0%, transparent 70%)" }}
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute -bottom-8 -right-6 h-64 w-64 rounded-full opacity-20 blur-3xl"
+              style={{ background: "radial-gradient(circle, #138808 0%, transparent 70%)" }}
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-10 blur-3xl"
+              style={{ background: "radial-gradient(circle, #163A70 0%, transparent 70%)" }}
+              aria-hidden="true"
+            />
+            <div className="relative z-10">
+              <HeroMatchEngine />
             </div>
           </div>
         </div>

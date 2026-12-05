@@ -12,15 +12,25 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
     const el = elRef.current;
     if (!el) return;
 
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) return;
+
     gsap.killTweensOf(el);
-    gsap.set(el, { opacity: 0, y: 12 });
-    gsap.to(el, {
-      opacity: 1,
-      y: 0,
-      duration: 0.5,
-      ease: "power2.out",
-      clearProps: "y",
-    });
+    const ctx = gsap.context(() => {
+      // Opacity-only transition on root wrapper so sticky Navbar is never inside a transformed ancestor
+      gsap.fromTo(
+        el,
+        { opacity: 0.4 },
+        {
+          opacity: 1,
+          duration: 0.3,
+          ease: "power2.out",
+          clearProps: "opacity",
+        }
+      );
+    }, elRef);
+
+    return () => ctx.revert();
   }, [pathname]);
 
   return <div ref={elRef}>{children}</div>;

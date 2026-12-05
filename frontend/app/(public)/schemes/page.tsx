@@ -1,40 +1,51 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
-import { fetchAllSchemes, type Scheme } from "@/lib/api";
+import { useRouter, useSearchParams } from "next/navigation";
+import { motion, useReducedMotion } from "motion/react";
+import { cn, cleanSchemeTitle } from "@/lib/utils";
+import { fetchAllSchemes, sanitizeCurrency, type Scheme } from "@/lib/api";
 import { CATEGORY_LIST, getCategoryInfo, normalizeCategoryKey } from "@/lib/categories";
 
-const PAGE_SIZE = 60;
+const PAGE_SIZE = 20;
 
 function SchemeCardSkeleton() {
   return (
-    <div className="animate-pulse rounded-2xl border border-slate-100 bg-white p-5 shadow-sm border-l-4 border-l-slate-200">
-      <div className="flex items-start justify-between mb-3">
-        <div className="h-5 w-20 rounded-full bg-slate-100" />
-        <div className="h-4 w-28 rounded bg-slate-100" />
+    <div className="animate-pulse rounded-2xl border border-ink-navy/10 bg-surface-elevated p-5">
+      <div className="mb-3 flex items-start justify-between">
+        <div className="h-5 w-24 rounded-full bg-surface-muted" />
+        <div className="h-4 w-20 rounded-full bg-surface-muted" />
       </div>
-      <div className="h-5 w-4/5 rounded bg-slate-100 mb-2" />
-      <div className="h-4 w-full rounded bg-slate-100 mb-1" />
-      <div className="h-4 w-3/4 rounded bg-slate-100 mb-3" />
-      <div className="h-4 w-24 rounded bg-slate-100" />
+      <div className="mb-2 h-5 w-4/5 rounded bg-surface-muted" />
+      <div className="mb-1 h-4 w-full rounded bg-surface-muted" />
+      <div className="mb-4 h-4 w-3/4 rounded bg-surface-muted" />
+      <div className="h-4 w-28 rounded bg-surface-muted" />
     </div>
   );
 }
 
-export default function SchemesPage() {
+function SchemesDirectoryContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const shouldReduceMotion = useReducedMotion();
+
+  const initialCat = searchParams.get("category") || "all";
+  const initialQ = searchParams.get("q") || "";
+  const initialPage = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+
   const [allSchemes, setAllSchemes] = useState<Scheme[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(initialQ);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialQ);
+  const [category, setCategory] = useState(initialCat);
+  const [page, setPage] = useState(initialPage);
+  const [pageInput, setPageInput] = useState(String(initialPage));
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const resultsTopRef = useRef<HTMLDivElement>(null);
 
-  // Load ALL schemes once on mount (paginated behind the scenes)
   useEffect(() => {
     setLoading(true);
     fetchAllSchemes()
@@ -46,48 +57,94 @@ export default function SchemesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Debounce search input
+  // Sync URL query params when category, debouncedSearch, or page changes
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (category !== "all") params.set("category", category);
+    if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
+    if (page > 1) params.set("page", String(page));
+    const qs = params.toString();
+    router.replace(qs ? `/schemes?${qs}` : "/schemes", { scroll: false });
+  }, [category, debouncedSearch, page, router]);
+
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
-    }, 300);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    }, 250);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [search]);
 
-  // Reset page when category changes
-  useEffect(() => { setPage(1); }, [category]);
+  useEffect(() => {
+    setPage(1);
+  }, [category]);
 
-  // Client-side filtering
   const filtered = useMemo(() => {
     const q = debouncedSearch.toLowerCase().trim();
     return allSchemes.filter((s) => {
-      const matchCat = category === "all" || normalizeCategoryKey(s.scheme_category) === category;
-      const matchSearch = !q ||
-        s.scheme_name.toLowerCase().includes(q) ||
-        s.benefit_summary.toLowerCase().includes(q) ||
-        s.issuing_authority.toLowerCase().includes(q) ||
-        s.scheme_category.toLowerCase().includes(q);
+      const matchCat =
+        category === "all" || normalizeCategoryKey(s.scheme_category) === category;
+      const cleanName = cleanSchemeTitle(s.scheme_name).toLowerCase();
+      const matchSearch =
+        !q ||
+        cleanName.includes(q) ||
+        (s.benefit_summary || "").toLowerCase().includes(q) ||
+        (s.issuing_authority || "").toLowerCase().includes(q) ||
+        (s.scheme_category || "").toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
   }, [allSchemes, debouncedSearch, category]);
 
-  const visible = filtered.slice(0, page * PAGE_SIZE);
-  const hasMore = visible.length < filtered.length;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const visible = filtered.slice(startIdx, startIdx + PAGE_SIZE);
 
-  const loadMore = useCallback(() => setPage((p) => p + 1), []);
+  useEffect(() => {
+    setPageInput(String(safePage));
+  }, [safePage]);
 
-  // Derive live category counts from filtered-by-search results
+  const goToPage = useCallback(
+    (nextPage: number) => {
+      const clamped = Math.max(1, Math.min(totalPages, nextPage));
+      setPage(clamped);
+      setPageInput(String(clamped));
+      resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    [totalPages]
+  );
+
+  const paginationNumbers = useMemo(() => {
+    const pages: (number | "...")[] = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (safePage > 3) pages.push("...");
+      const start = Math.max(2, safePage - 1);
+      const end = Math.min(totalPages - 1, safePage + 1);
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (safePage < totalPages - 2) pages.push("...");
+      pages.push(totalPages);
+    }
+    return pages;
+  }, [safePage, totalPages]);
+
   const catCounts = useMemo(() => {
     const q = debouncedSearch.toLowerCase().trim();
     const base = q
-      ? allSchemes.filter((s) =>
-          s.scheme_name.toLowerCase().includes(q) ||
-          s.benefit_summary.toLowerCase().includes(q) ||
-          s.issuing_authority.toLowerCase().includes(q) ||
-          s.scheme_category.toLowerCase().includes(q)
-        )
+      ? allSchemes.filter((s) => {
+          const cleanName = cleanSchemeTitle(s.scheme_name).toLowerCase();
+          return (
+            cleanName.includes(q) ||
+            (s.benefit_summary || "").toLowerCase().includes(q) ||
+            (s.issuing_authority || "").toLowerCase().includes(q) ||
+            (s.scheme_category || "").toLowerCase().includes(q)
+          );
+        })
       : allSchemes;
     const map: Record<string, number> = {};
     base.forEach((s) => {
@@ -112,14 +169,10 @@ export default function SchemesPage() {
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-
     checkScrollLimits();
-
     el.addEventListener("scroll", checkScrollLimits);
     window.addEventListener("resize", checkScrollLimits);
-
     const timer = setTimeout(checkScrollLimits, 300);
-
     return () => {
       el.removeEventListener("scroll", checkScrollLimits);
       window.removeEventListener("resize", checkScrollLimits);
@@ -134,92 +187,100 @@ export default function SchemesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB]">
-      {/* ── Hero Header ──────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#0F2645] via-[#16365C] to-[#1E487A]">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-orange-400/10 blur-3xl" />
-        <div className="pointer-events-none absolute -left-10 bottom-0 h-56 w-56 rounded-full bg-teal-400/10 blur-3xl" />
-
-        <div className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          <div className="text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-orange-300 backdrop-blur mb-4">
-              🏛️ Government Scheme Database
-            </span>
-            <h1 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
-              Browse All Schemes
+    <div className="min-h-screen bg-warm-paper">
+      {/* Civic Directory Header */}
+      <div className="border-b border-ink-navy/10 bg-surface-elevated">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+          <div className="mx-auto max-w-3xl text-center">
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink-navy sm:text-4xl lg:text-5xl">
+              Browse Welfare Schemes
             </h1>
-            <p className="mt-3 text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
+            <p className="mt-3 text-base leading-relaxed text-slate-blue">
               {loading
-                ? "Loading scheme database…"
-                : `Explore ${displayTotal.toLocaleString()}+ government welfare schemes across India`}
+                ? "Loading scheme directory…"
+                : `Search across ${displayTotal.toLocaleString("en-IN")} central and state welfare schemes.`}
             </p>
-          </div>
 
-          {/* ── Search bar ── */}
-          <div className="mt-8 mx-auto max-w-2xl">
-            <div className="relative group">
-              <svg
-                className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 pointer-events-none transition-colors group-focus-within:text-orange-400"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
-              </svg>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, category, state, or ministry…"
-                className="w-full rounded-2xl border-2 border-white/20 bg-white/10 py-4 pl-12 pr-12 text-sm text-white placeholder:text-slate-400 backdrop-blur focus:border-orange-400 focus:bg-white/15 focus:outline-none transition-all"
-              />
-              {search && (
-                <button
-                  onClick={() => setSearch("")}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+            {/* Search Input */}
+            <div className="mt-7">
+              <div className="relative">
+                <label htmlFor="scheme-search" className="sr-only">
+                  Search schemes by name, category, state, or ministry
+                </label>
+                <svg
+                  className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-navy/45"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
                 >
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-              )}
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <input
+                  id="scheme-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by scheme name, state, or ministry…"
+                  className="w-full rounded-xl border border-ink-navy/20 bg-warm-paper py-3.5 pl-12 pr-12 text-sm text-ink-navy placeholder:text-ink-navy/45 focus:border-chakra-blue focus:bg-surface-elevated focus:outline-none transition-colors"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-navy/50 hover:bg-surface-muted hover:text-ink-navy transition-colors cursor-pointer"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* ── Stats bar ── */}
-          {!loading && (
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-slate-300">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-teal-400" />
-                {displayTotal.toLocaleString()} Total Schemes
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-orange-400" />
-                {filtered.length.toLocaleString()} Matching
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-purple-400" />
-                {Object.keys(catCounts).length} Categories
-              </span>
-            </div>
-          )}
+            {/* Live Stats Row */}
+            {!loading && (
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-slate-blue">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <span className="h-2 w-2 rounded-full bg-india-green" aria-hidden="true" />
+                  {displayTotal.toLocaleString("en-IN")} total schemes
+                </span>
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <span className="h-2 w-2 rounded-full bg-saffron" aria-hidden="true" />
+                  {filtered.length.toLocaleString("en-IN")} matching
+                </span>
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <span className="h-2 w-2 rounded-full bg-chakra-blue" aria-hidden="true" />
+                  {Object.keys(catCounts).length} categories
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* ── Category filter strip ──────────────────────────────────────── */}
-      <div className="sticky top-[64px] z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-sm">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 relative">
-          
-          {/* Left scroll arrow */}
+      {/* Category Filter Strip */}
+      <div className="sticky top-[67px] z-30 border-b border-ink-navy/10 bg-warm-paper/95 backdrop-blur-md">
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {showLeft && (
             <button
+              type="button"
               onClick={() => scrollByAmount(-240)}
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 shadow-md backdrop-blur hover:bg-white transition-all text-[#1B2B4B] hover:scale-105 active:scale-95"
-              aria-label="Scroll left"
+              aria-label="Scroll categories left"
+              className="absolute left-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-ink-navy/15 bg-surface-elevated text-ink-navy shadow-sm hover:bg-surface-muted cursor-pointer"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}><path d="M15 19l-7-7 7-7"/></svg>
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+                <path d="M15 19l-7-7 7-7" />
+              </svg>
             </button>
           )}
 
           <div
             ref={scrollRef}
-            className="flex items-center gap-2 overflow-x-auto py-3.5 scrollbar-none select-none scroll-smooth"
+            className="scrollbar-none flex items-center gap-2 overflow-x-auto py-3 select-none scroll-smooth"
           >
             {CATEGORY_LIST.map((cat) => {
               const count = cat.key === "all" ? filtered.length : (catCounts[cat.key] ?? 0);
@@ -227,23 +288,24 @@ export default function SchemesPage() {
               return (
                 <button
                   key={cat.key}
+                  type="button"
                   onClick={() => setCategory(cat.key)}
+                  aria-pressed={isActive}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap",
+                    "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
                     isActive
-                      ? cat.key === "all"
-                        ? "border-[#1B2B4B] bg-[#1B2B4B] text-white shadow-md"
-                        : `${cat.badge} border-transparent shadow-md ring-1 ring-current/30`
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                      ? "border-ink-navy bg-ink-navy text-white"
+                      : "border-ink-navy/15 bg-surface-elevated text-ink-navy/80 hover:border-chakra-blue/40 hover:text-ink-navy"
                   )}
                 >
-                  <span>{cat.icon}</span>
                   <span>{cat.label}</span>
                   {count > 0 && (
-                    <span className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
-                      isActive ? "bg-black/15" : "bg-slate-100 text-slate-500"
-                    )}>
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[10px] font-mono tabular-nums",
+                        isActive ? "bg-white/15 text-white" : "bg-surface-muted text-ink-navy/70"
+                      )}
+                    >
                       {count >= 1000 ? `${(count / 1000).toFixed(1)}k` : count}
                     </span>
                   )}
@@ -252,139 +314,262 @@ export default function SchemesPage() {
             })}
           </div>
 
-          {/* Right scroll arrow */}
           {showRight && (
             <button
+              type="button"
               onClick={() => scrollByAmount(240)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 shadow-md backdrop-blur hover:bg-white transition-all text-[#1B2B4B] hover:scale-105 active:scale-95"
-              aria-label="Scroll right"
+              aria-label="Scroll categories right"
+              className="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-ink-navy/15 bg-surface-elevated text-ink-navy shadow-sm hover:bg-surface-muted cursor-pointer"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}><path d="M9 5l7 7-7 7"/></svg>
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+                <path d="M9 5l7 7-7 7" />
+              </svg>
             </button>
           )}
-
         </div>
       </div>
 
-      {/* ── Main content ───────────────────────────────────────────────── */}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-
-        {/* Result count row */}
+      {/* Results Grid */}
+      <div ref={resultsTopRef} className="scroll-mt-32 mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {!loading && (
-          <div className="mb-5 flex items-center justify-between">
-            <p className="text-sm font-semibold text-slate-600">
-              Showing <span className="text-[#1B2B4B]">{visible.length.toLocaleString()}</span>
-              {" "}of{" "}
-              <span className="text-[#1B2B4B]">{filtered.length.toLocaleString()}</span> schemes
-              {debouncedSearch && <span className="text-slate-400"> for "<span className="italic">{debouncedSearch}</span>"</span>}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-blue tabular-nums">
+              Showing{" "}
+              <strong className="font-semibold text-ink-navy">
+                {(startIdx + 1).toLocaleString("en-IN")}–{Math.min(startIdx + visible.length, filtered.length).toLocaleString("en-IN")}
+              </strong>{" "}
+              of{" "}
+              <strong className="font-semibold text-ink-navy">{filtered.length.toLocaleString("en-IN")}</strong> schemes
+              <span className="ml-2 text-xs text-slate-blue">
+                (Page {safePage} of {totalPages})
+              </span>
+              {debouncedSearch && (
+                <span>
+                  {" "}for &ldquo;<span className="font-medium text-ink-navy">{debouncedSearch}</span>&rdquo;
+                </span>
+              )}
             </p>
             {(debouncedSearch || category !== "all") && (
               <button
-                onClick={() => { setSearch(""); setCategory("all"); }}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-all"
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setCategory("all");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-ink-navy/15 bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-ink-navy hover:bg-surface-muted transition-colors cursor-pointer"
               >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M6 18L18 6M6 6l12 12"/></svg>
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path d="M6 18L18 6M6 6l12 12" />
+                </svg>
                 Clear filters
               </button>
             )}
           </div>
         )}
 
-        {/* Loading skeleton */}
         {loading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 18 }).map((_, i) => <SchemeCardSkeleton key={i} />)}
+            {Array.from({ length: 12 }).map((_, i) => (
+              <SchemeCardSkeleton key={i} />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-16 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100">
-              <svg className="h-7 w-7 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-            </div>
-            <p className="text-lg font-bold text-slate-700">No schemes found</p>
-            <p className="mt-1 text-sm text-slate-400 max-w-sm mx-auto">
-              Try adjusting your search terms or selecting a different category.
+          <div className="rounded-2xl border border-dashed border-ink-navy/20 bg-surface-elevated p-12 text-center">
+            <img
+              src="/assets/mascot/mascot-curious.png"
+              alt="YojanaSaathi mascot looking for schemes"
+              width={96}
+              height={120}
+              className="mx-auto mb-4 h-28 w-auto object-contain"
+            />
+            <p className="font-display text-xl font-semibold text-ink-navy">
+              No matching schemes found
+            </p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-blue">
+              Try a broader keyword or switch back to all categories.
             </p>
             <button
-              onClick={() => { setSearch(""); setCategory("all"); }}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 transition-all shadow-lg shadow-orange-500/20"
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setCategory("all");
+              }}
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-saffron hover:bg-saffron-hover px-5 py-2.5 text-sm font-semibold text-ink-navy border border-ink-navy/10 transition-colors cursor-pointer"
             >
-              Clear all filters
+              Reset all filters
             </button>
           </div>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <motion.div
+              key={`${category}-${debouncedSearch}-${safePage}`}
+              initial={shouldReduceMotion ? false : { opacity: 0.4, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            >
               {visible.map((s) => {
                 const cs = getCategoryInfo(s.scheme_category);
+                const cleanTitle = cleanSchemeTitle(s.scheme_name);
+                const cleanBenefit = sanitizeCurrency(s.benefit_summary);
+                const benefitEstimate = sanitizeCurrency(s.benefit_value_estimate);
+
                 return (
                   <Link
                     key={s.scheme_id}
                     href={`/schemes/${s.scheme_id}`}
                     className={cn(
-                      "group flex flex-col rounded-2xl border border-slate-100 border-l-4 bg-white p-5 shadow-sm transition-all duration-200",
-                      "hover:shadow-lg hover:-translate-y-0.5 hover:border-slate-200",
-                      cs.border, cs.glow
+                      "group flex flex-col rounded-2xl border border-ink-navy/10 border-l-4 bg-surface-elevated p-5 transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-ink-navy/20 hover:shadow-md hover:shadow-ink-navy/5 [content-visibility:auto] [contain-intrinsic-size:210px]",
+                      cs.border
                     )}
                   >
-                    {/* Header */}
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <span className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", cs.badge)}>
-                        <span>{cs.icon}</span>
-                        <span>{cs.label}</span>
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                          cs.badge
+                        )}
+                      >
+                        {cs.label}
                       </span>
-                      {s.benefit_value_estimate && (
-                        <span className="shrink-0 text-[11px] font-bold text-teal-600 bg-teal-50 rounded-full px-2 py-0.5 border border-teal-200">
-                          {s.benefit_value_estimate.length > 18 ? s.benefit_value_estimate.slice(0, 18) + "…" : s.benefit_value_estimate}
+                      {benefitEstimate && (
+                        <span className="shrink-0 rounded-full border border-india-green/20 bg-verified-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-india-green-text tabular-nums">
+                          {benefitEstimate.length > 22
+                            ? `${benefitEstimate.slice(0, 22)}…`
+                            : benefitEstimate}
                         </span>
                       )}
                     </div>
 
-                    {/* Title */}
-                    <h3 className="text-sm font-bold leading-snug text-[#1B2B4B] group-hover:text-orange-600 transition-colors line-clamp-2 mb-1.5">
-                      {s.scheme_name}
-                    </h3>
+                    <h2 className="mb-2 font-display text-base font-semibold leading-snug text-ink-navy group-hover:text-chakra-blue transition-colors line-clamp-2">
+                      {cleanTitle}
+                    </h2>
 
-                    {/* Summary */}
-                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 flex-1 mb-3">
-                      {s.benefit_summary}
+                    <p className="mb-4 flex-1 text-xs leading-relaxed text-slate-blue line-clamp-3">
+                      {cleanBenefit}
                     </p>
 
-                    {/* Footer */}
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                      <p className="text-[11px] text-slate-400 truncate max-w-[75%]">{s.issuing_authority}</p>
-                      <svg className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-orange-400 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                        <path d="M9 18l6-6-6-6"/>
+                    <div className="flex items-center justify-between border-t border-ink-navy/8 pt-3">
+                      <p className="max-w-[82%] truncate text-[11px] font-medium text-ink-navy/65">
+                        {s.issuing_authority || "Central / State Authority"}
+                      </p>
+                      <svg
+                        className="h-4 w-4 shrink-0 text-chakra-blue/60 transition-transform group-hover:translate-x-0.5 group-hover:text-chakra-blue"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
                       </svg>
                     </div>
                   </Link>
                 );
               })}
-            </div>
+            </motion.div>
 
-            {/* Load more */}
-            {hasMore && (
-              <div className="mt-10 text-center">
-                <p className="text-sm text-slate-500 mb-4">
-                  Showing {visible.length.toLocaleString()} of {filtered.length.toLocaleString()} schemes
-                </p>
-                <button
-                  onClick={loadMore}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#1B2B4B] to-[#1E487A] px-8 py-3.5 text-sm font-bold text-white hover:opacity-90 transition-all shadow-lg shadow-[#1B2B4B]/20 active:scale-95"
+            {totalPages > 1 && (
+              <nav
+                aria-label="Schemes pagination"
+                className="mt-10 mb-14 sm:mb-0 flex flex-col items-center justify-between gap-4 rounded-2xl border border-ink-navy/12 bg-surface-elevated p-4 sm:flex-row"
+              >
+                {/* Page Number Buttons */}
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => goToPage(safePage - 1)}
+                    disabled={safePage <= 1}
+                    className="rounded-lg border border-ink-navy/15 bg-warm-paper px-3 py-1.5 text-xs font-semibold text-ink-navy hover:bg-surface-muted disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                  >
+                    Previous
+                  </button>
+
+                  {paginationNumbers.map((num, idx) =>
+                    num === "..." ? (
+                      <span key={`ellipsis-${idx}`} className="px-2 text-xs text-slate-blue">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => goToPage(num)}
+                        aria-current={safePage === num ? "page" : undefined}
+                        className={cn(
+                          "min-w-[34px] rounded-lg border px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                          safePage === num
+                            ? "border-ink-navy bg-ink-navy text-white"
+                            : "border-ink-navy/15 bg-warm-paper text-ink-navy hover:border-chakra-blue/50"
+                        )}
+                      >
+                        {num}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => goToPage(safePage + 1)}
+                    disabled={safePage >= totalPages}
+                    className="rounded-lg border border-ink-navy/15 bg-warm-paper px-3 py-1.5 text-xs font-semibold text-ink-navy hover:bg-surface-muted disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+
+                {/* Type Page Number to Jump */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const parsed = parseInt(pageInput, 10);
+                    if (!isNaN(parsed)) goToPage(parsed);
+                  }}
+                  className="flex items-center gap-2"
                 >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-                  Load {Math.min(PAGE_SIZE, filtered.length - visible.length).toLocaleString()} more schemes
-                </button>
-              </div>
-            )}
-
-            {!hasMore && filtered.length > PAGE_SIZE && (
-              <p className="mt-8 text-center text-sm font-medium text-slate-400">
-                ✅ All {filtered.length.toLocaleString()} matching schemes shown
-              </p>
+                  <label htmlFor="jump-page-input" className="text-xs font-medium text-slate-blue">
+                    Go to page
+                  </label>
+                  <input
+                    id="jump-page-input"
+                    type="number"
+                    min={1}
+                    max={totalPages}
+                    value={pageInput}
+                    onChange={(e) => setPageInput(e.target.value)}
+                    className="w-16 rounded-lg border border-ink-navy/20 bg-warm-paper px-2.5 py-1.5 text-center font-mono text-xs font-semibold text-ink-navy focus:border-chakra-blue focus:outline-none"
+                  />
+                  <span className="text-xs text-slate-blue tabular-nums">/ {totalPages}</span>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-saffron hover:bg-saffron-hover px-3 py-1.5 text-xs font-semibold text-ink-navy border border-ink-navy/10 transition-colors cursor-pointer"
+                  >
+                    Go
+                  </button>
+                </form>
+              </nav>
             )}
           </>
         )}
-      </main>
+      </div>
     </div>
+  );
+}
+
+export default function SchemesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 9 }).map((_, i) => (
+              <SchemeCardSkeleton key={i} />
+            ))}
+          </div>
+        </div>
+      }
+    >
+      <SchemesDirectoryContent />
+    </Suspense>
   );
 }

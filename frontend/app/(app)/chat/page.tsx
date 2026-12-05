@@ -44,7 +44,12 @@ export default function ChatPage() {
         "Namaste! **I am AI Saathi**, powered by Groq Llama-3.3-70B.\n\nAsk me anything about central or state welfare schemes — exact eligibility rules, required documents, application procedures, or benefit amounts. How can I assist you today?",
     },
   ]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => {
+    if (typeof window !== "undefined") {
+      return new URLSearchParams(window.location.search).get("q") || "";
+    }
+    return "";
+  });
   const [loading, setLoading] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -109,20 +114,28 @@ export default function ChatPage() {
   return (
     <div className="flex h-[calc(100vh-65px)] max-h-[calc(100vh-65px)] flex-col bg-gradient-to-b from-[#FFFDF9] to-[#F8F5F0] overflow-hidden">
       {/* Hero Header Banner — Fixed at top */}
-      <div className="relative shrink-0 overflow-hidden bg-gradient-to-r from-[#111C30] via-[#1B2B4B] to-[#111C30] text-white border-b border-orange-500/30 px-4 py-4 sm:px-8 sm:py-5 shadow-md">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+      <div className="relative shrink-0 overflow-hidden bg-ink-navy text-white border-b border-white/10 px-4 py-4 sm:px-8 sm:py-5 shadow-md">
+        <div className="absolute top-0 left-0 right-0 h-[3px] tricolor-strip" />
         <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 rounded-full bg-orange-500/20 border border-orange-500/40 px-3 py-0.5 text-[11px] font-bold text-orange-300 backdrop-blur-sm">
-              <span className="flex h-1.5 w-1.5 rounded-full bg-orange-400 animate-pulse" />
-              <span>AI Saathi • Groq Llama-3.3-70B Intelligence</span>
+          <div className="flex items-center gap-3.5">
+            <div className="hidden sm:flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-warm-paper border border-white/20 p-1">
+              <img
+                src="/assets/mascot/mascot-namaste.png"
+                alt="AI Saathi mascot"
+                width={44}
+                height={44}
+                className="h-10 w-10 object-contain"
+              />
             </div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
-              Welfare Scheme Q&A Advisor
-            </h1>
-            <p className="text-xs text-slate-300 max-w-2xl leading-relaxed hidden sm:block">
-              Real-time advice grounded strictly in live government scheme definitions. Ask about eligibility criteria, document vault matching, or application deadlines.
-            </p>
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-0.5 text-xs font-semibold text-saffron">
+                <span className="flex h-1.5 w-1.5 rounded-full bg-india-green animate-pulse" />
+                <span>AI Saathi • Welfare Scheme Advisor</span>
+              </div>
+              <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-white">
+                Welfare Scheme Q&amp;A Advisor
+              </h1>
+            </div>
           </div>
 
           {messages.length > 1 && (
@@ -200,18 +213,22 @@ export default function ChatPage() {
               >
                 {/* Assistant Card Header */}
                 {msg.role === "assistant" && (
-                  <div className="mb-3.5 pb-3 border-b border-gray-100 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-orange-500 text-white shadow-2xs">
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                          <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                        </svg>
+                  <div className="mb-3.5 pb-3 border-b border-ink-navy/10 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-ink-navy/15 bg-warm-paper p-0.5">
+                        <img
+                          src={i === 0 ? "/assets/mascot/mascot-namaste.png" : "/assets/mascot/mascot-main.png"}
+                          alt=""
+                          width={28}
+                          height={28}
+                          className="h-7 w-7 object-contain"
+                        />
                       </div>
                       <div>
-                        <span className="text-xs font-bold text-[#1B2B4B] block">AI Saathi Advisor</span>
-                        <span className="text-[10px] font-semibold text-emerald-600 flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          Verified against Live Vault
+                        <span className="text-xs font-bold text-ink-navy block">AI Saathi Advisor</span>
+                        <span className="text-xs font-semibold text-india-green-text flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-india-green" />
+                          Verified against scheme dataset
                         </span>
                       </div>
                     </div>
@@ -230,14 +247,20 @@ export default function ChatPage() {
             </div>
           ))}
 
-          {/* Loading Skeleton Card */}
+          {/* Loading Skeleton Card with Thinking Mascot */}
           {loading && (
             <div className="flex justify-start">
-              <div className="w-full max-w-[85%] sm:max-w-[70%] rounded-3xl bg-white border border-slate-200/90 px-6 py-5 shadow-sm space-y-3">
-                <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
-                  <div className="h-6 w-6 rounded-lg bg-orange-500/20 animate-pulse" />
-                  <span className="text-xs font-bold text-slate-400 animate-pulse">
-                    AI Saathi is analyzing scheme databases...
+              <div className="w-full max-w-[85%] sm:max-w-[70%] rounded-3xl bg-white border border-ink-navy/12 px-6 py-5 shadow-sm space-y-3">
+                <div className="flex items-center gap-3 pb-2 border-b border-ink-navy/10">
+                  <img
+                    src="/assets/mascot/mascot-thinking.png"
+                    alt=""
+                    width={36}
+                    height={36}
+                    className="h-9 w-9 object-contain"
+                  />
+                  <span className="text-sm font-semibold text-ink-navy">
+                    AI Saathi is checking scheme rules…
                   </span>
                 </div>
                 <div className="space-y-2">

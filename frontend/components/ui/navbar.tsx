@@ -3,11 +3,46 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
+import { useAccessibility } from "@/contexts/AccessibilityContext";
 import { useRouter, usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
+const NAV_LABELS = {
+  en: {
+    notice: "Independent open-source civic platform · Not a government site",
+    skip: "Skip to main content",
+    howItWorks: "How It Works",
+    browse: "Browse Schemes",
+    assistant: "AI Assistant",
+    about: "About",
+    dashboard: "Dashboard",
+    documents: "Document Vault",
+    signIn: "Sign In",
+    getStarted: "Find Your Schemes",
+    profile: "Citizen Profile",
+    settings: "Settings",
+    signOut: "Sign Out",
+  },
+  hi: {
+    notice: "स्वतंत्र ओपन-सोर्स मंच · सरकारी वेबसाइट नहीं",
+    skip: "मुख्य सामग्री पर जाएँ",
+    howItWorks: "यह कैसे काम करता है",
+    browse: "योजनाएँ देखें",
+    assistant: "AI साथी",
+    about: "हमारे बारे में",
+    dashboard: "डैशबोर्ड",
+    documents: "दस्तावेज़ वॉल्ट",
+    signIn: "लॉग इन",
+    getStarted: "योजनाएँ खोजें",
+    profile: "नागरिक प्रोफ़ाइल",
+    settings: "सेटिंग्स",
+    signOut: "साइन आउट",
+  },
+} as const;
+
 export function Navbar() {
   const { user, signOut, loading } = useAuth();
+  const { textSize, setTextSize, lang, toggleLang } = useAccessibility();
   const router = useRouter();
   const pathname = usePathname() || "";
   const [menuOpen, setMenuOpen] = useState(false);
@@ -15,7 +50,8 @@ export function Navbar() {
   const menuRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on outside click
+  const t = NAV_LABELS[lang];
+
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -25,11 +61,20 @@ export function Navbar() {
         setMobileMenuOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
-  // Close mobile menu on path change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
@@ -50,300 +95,314 @@ export function Navbar() {
     router.push("/");
   }
 
-  const isDashboard = pathname === "/dashboard";
-  const isHome = pathname === "/";
-  const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register");
-  const showBackButton = !!user && !loading && !isDashboard && !isHome && !isAuthPage;
-  const showBackToHome = !user && !loading && !isHome && !isAuthPage && !pathname.startsWith("/schemes");
-
   function getNavLinkClass(href: string) {
-    const isActive = pathname === href || (href !== "/" && href !== "/dashboard" && pathname.startsWith(href));
+    const isActive =
+      pathname === href ||
+      (href !== "/" && href !== "/dashboard" && !href.startsWith("/#") && pathname.startsWith(href));
     return cn(
-      "transition-all py-1 font-medium text-[13.5px]",
+      "relative py-1.5 text-sm font-medium transition-colors duration-150",
       isActive
-        ? "text-[#1B2B4B] font-bold border-b-2 border-orange-500"
-        : "text-gray-600 hover:text-orange-500"
+        ? "text-chakra-blue font-semibold after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:bg-chakra-blue after:rounded-full"
+        : "text-ink-navy/75 hover:text-chakra-blue"
     );
   }
 
   return (
-    <div className="sticky top-0 z-50 flex flex-col w-full shadow-2xs">
-      <header className="bg-white/95 backdrop-blur-md border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between">
-          <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-2.5">
-            <img src="/assets/logo-bg.png" alt="YojanaSaathi" className="w-8 h-8 object-contain" />
-            <span className="font-extrabold text-[17px] text-[#1B2B4B] tracking-tight">YojanaSaathi</span>
+    <>
+      {/* Slim Civic Utility Bar — scrolls away normally */}
+      <div className="bg-ink-navy text-white/90 text-xs border-b border-white/10">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3 min-w-0">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:rounded focus:bg-saffron focus:px-2 focus:py-0.5 focus:font-semibold focus:text-ink-navy"
+            >
+              {t.skip}
+            </a>
+            <span className="inline-flex items-center gap-2 truncate text-white/90">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-india-green" aria-hidden="true" />
+              <span className="truncate">{t.notice}</span>
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {/* Text Size Controls */}
+            <div
+              className="hidden sm:flex items-center rounded border border-white/15 bg-white/5 p-0.5"
+              role="group"
+              aria-label="Text size"
+            >
+              {(["sm", "md", "lg"] as const).map((sz, idx) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => setTextSize(sz)}
+                  aria-pressed={textSize === sz}
+                  aria-label={sz === "sm" ? "Small text" : sz === "md" ? "Default text" : "Large text"}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer",
+                    textSize === sz
+                      ? "bg-saffron text-ink-navy font-semibold"
+                      : "text-white/85 hover:text-white hover:bg-white/10"
+                  )}
+                >
+                  {idx === 0 ? "A-" : idx === 1 ? "A" : "A+"}
+                </button>
+              ))}
+            </div>
+
+            {/* Language Toggle */}
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label={lang === "en" ? "Switch interface labels to Hindi" : "Switch interface labels to English"}
+              className="inline-flex items-center gap-1 rounded border border-white/20 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-white hover:bg-white/15 transition-colors cursor-pointer"
+            >
+              <span className={lang === "en" ? "font-semibold text-saffron" : "text-white/80"}>EN</span>
+              <span className="text-white/40">/</span>
+              <span className={lang === "hi" ? "font-semibold text-saffron" : "text-white/80"}>हिन्दी</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Sticky Main Header + 3px Tricolor Strip */}
+      <div className="sticky top-0 z-50 w-full">
+        <div className="h-[3px] w-full tricolor-strip" aria-hidden="true" />
+        <header
+          ref={mobileMenuRef}
+          className="bg-warm-paper/95 backdrop-blur-md border-b border-ink-navy/10"
+        >
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link
+            href={user ? "/dashboard" : "/"}
+            className="flex items-center gap-2.5 shrink-0"
+            translate="no"
+          >
+            <img
+              src="/assets/logo-bg.png"
+              alt="YojanaSaathi logo"
+              width={34}
+              height={34}
+              className="h-8 w-8 rounded-lg object-contain"
+            />
+            <span className="font-display text-lg font-semibold tracking-tight text-ink-navy">
+              YojanaSaathi
+            </span>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-6">
+          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-7">
             {user ? (
               <>
                 <Link href="/dashboard" className={getNavLinkClass("/dashboard")}>
-                  Dashboard
+                  {t.dashboard}
                 </Link>
                 <Link href="/schemes" className={getNavLinkClass("/schemes")}>
-                  Browse Schemes
+                  {t.browse}
                 </Link>
                 <Link href="/documents" className={getNavLinkClass("/documents")}>
-                  Document Vault
+                  {t.documents}
                 </Link>
                 <Link href="/chat" className={getNavLinkClass("/chat")}>
-                  AI Assistant
+                  {t.assistant}
                 </Link>
                 <Link href="/about" className={getNavLinkClass("/about")}>
-                  About
+                  {t.about}
                 </Link>
               </>
             ) : (
               <>
                 <Link href="/#how-it-works" className={getNavLinkClass("/#how-it-works")}>
-                  How It Works
+                  {t.howItWorks}
                 </Link>
                 <Link href="/schemes" className={getNavLinkClass("/schemes")}>
-                  Browse Schemes
+                  {t.browse}
                 </Link>
                 <Link href="/chat" className={getNavLinkClass("/chat")}>
-                  AI Assistant
+                  {t.assistant}
                 </Link>
                 <Link href="/about" className={getNavLinkClass("/about")}>
-                  About
+                  {t.about}
                 </Link>
               </>
             )}
           </nav>
 
-          <div className="flex items-center gap-3">
+          {/* Right Actions */}
+          <div className="flex items-center gap-2.5">
             {loading ? (
-              <div className="h-8 w-8 rounded-full bg-gray-100 animate-pulse" />
+              <div className="h-8 w-24 rounded-lg bg-surface-muted animate-pulse" />
             ) : user ? (
               <div className="relative" ref={menuRef}>
                 <button
+                  type="button"
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="flex items-center gap-2 rounded-full px-3 py-1.5 bg-orange-50 border border-orange-100 hover:bg-orange-100 transition-all"
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Open account menu"
+                  className="flex items-center gap-2 rounded-full border border-ink-navy/15 bg-surface-elevated px-2.5 py-1 hover:border-chakra-blue/40 transition-colors cursor-pointer"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-white">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink-navy text-xs font-semibold text-white">
                     {initials}
                   </span>
-                  <span className="hidden sm:block text-sm font-semibold text-[#1B2B4B] max-w-[120px] truncate">
+                  <span className="hidden sm:block max-w-[120px] truncate text-sm font-medium text-ink-navy">
                     {user.user_metadata?.full_name ?? user.email}
                   </span>
-                  <svg className="h-3.5 w-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <svg
+                    className={cn("h-3.5 w-3.5 text-ink-navy/60 transition-transform", menuOpen && "rotate-180")}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  >
                     <path d="M6 9l6 6 6-6" />
                   </svg>
                 </button>
 
                 {menuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-xl bg-white shadow-lg border border-gray-100 py-1 z-50">
-                    <div className="px-4 py-2.5 border-b border-gray-100">
-                      <p className="text-xs font-semibold text-[#1B2B4B] truncate">{user.email}</p>
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-52 rounded-xl border border-ink-navy/12 bg-surface-elevated py-1.5 shadow-lg shadow-ink-navy/10 z-50"
+                  >
+                    <div className="border-b border-ink-navy/10 px-4 py-2">
+                      <p className="truncate text-xs font-semibold text-ink-navy">{user.email}</p>
                     </div>
                     <Link
                       href="/dashboard"
+                      role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                      className="block px-4 py-2 text-sm text-ink-navy/85 hover:bg-surface-muted hover:text-ink-navy transition-colors"
                     >
-                      Dashboard
+                      {t.dashboard}
                     </Link>
                     <Link
                       href="/profile"
+                      role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                      className="block px-4 py-2 text-sm text-ink-navy/85 hover:bg-surface-muted hover:text-ink-navy transition-colors"
                     >
-                      Profile
+                      {t.profile}
                     </Link>
-                    <Link
-                      href="/documents"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                      Document Vault
-                    </Link>
-
                     <Link
                       href="/settings"
+                      role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                      className="block px-4 py-2 text-sm text-ink-navy/85 hover:bg-surface-muted hover:text-ink-navy transition-colors"
                     >
-                      Settings
+                      {t.settings}
                     </Link>
+                    <div className="my-1 border-t border-ink-navy/10" />
                     <button
+                      type="button"
+                      role="menuitem"
                       onClick={handleSignOut}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors border-t border-gray-100 mt-1"
+                      className="w-full px-4 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
                     >
-                      Sign Out
+                      {t.signOut}
                     </button>
                   </div>
                 )}
               </div>
             ) : (
-              <>
+              <div className="hidden md:flex items-center gap-2.5">
                 <Link
                   href="/login"
-                  className="hidden sm:inline-block px-4 py-2 text-sm font-semibold text-gray-700 hover:text-[#1B2B4B] transition-colors"
+                  className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-navy hover:bg-surface-muted transition-colors"
                 >
-                  Sign In
+                  {t.signIn}
                 </Link>
                 <Link
                   href="/register"
-                  className="px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-orange-500 rounded-full hover:bg-orange-600 active:scale-95 transition-all shadow-md shadow-orange-500/20"
+                  className="rounded-lg bg-saffron hover:bg-saffron-hover px-4 py-2 text-sm font-semibold text-ink-navy border border-ink-navy/10 shadow-xs transition-colors"
                 >
-                  Check Eligibility
+                  {t.getStarted}
                 </Link>
-              </>
+              </div>
             )}
 
-            {/* Mobile Hamburger Button */}
-            <div className="md:hidden relative" ref={mobileMenuRef}>
-              <button
-                onClick={() => setMobileMenuOpen((o) => !o)}
-                className="p-2 rounded-lg text-gray-600 hover:text-[#1B2B4B] hover:bg-gray-100 transition-colors"
-                aria-label="Open Navigation Menu"
-              >
-                {mobileMenuOpen ? (
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                    <path d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                ) : (
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                    <path d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                )}
-              </button>
-
-              {mobileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white shadow-xl border border-gray-100 py-2 z-50">
-                  {user ? (
-                    <>
-                      <Link
-                        href="/dashboard"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-[#1B2B4B] hover:bg-orange-50 transition-colors"
-                      >
-                        Dashboard
-                      </Link>
-                      <Link
-                        href="/schemes"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        Browse Schemes
-                      </Link>
-                      <Link
-                        href="/documents"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        Document Vault
-                      </Link>
-                      <Link
-                        href="/chat"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        AI Assistant
-                      </Link>
-                      <Link
-                        href="/about"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        About
-                      </Link>
-                    </>
-                  ) : (
-                    <>
-                      <Link
-                        href="/#how-it-works"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        How It Works
-                      </Link>
-                      <Link
-                        href="/schemes"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        Browse Schemes
-                      </Link>
-                      <Link
-                        href="/chat"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        AI Assistant
-                      </Link>
-                      <Link
-                        href="/about"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                        About
-                      </Link>
-
-                      <div className="border-t border-gray-100 my-1 pt-1">
-                        <Link
-                          href="/login"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                        >
-                          Sign In
-                        </Link>
-                      </div>
-                    </>
-                  )}
-                </div>
+            {/* Mobile Menu Toggle */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((o) => !o)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ink-navy/15 bg-surface-elevated text-ink-navy hover:bg-surface-muted transition-colors cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
               )}
-            </div>
+            </button>
           </div>
         </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="md:hidden border-t border-ink-navy/10 bg-surface-elevated px-4 py-4 space-y-1.5"
+          >
+            {user ? (
+              <>
+                <Link href="/dashboard" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.dashboard}
+                </Link>
+                <Link href="/schemes" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.browse}
+                </Link>
+                <Link href="/documents" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.documents}
+                </Link>
+                <Link href="/chat" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.assistant}
+                </Link>
+                <Link href="/about" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.about}
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/#how-it-works" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.howItWorks}
+                </Link>
+                <Link href="/schemes" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.browse}
+                </Link>
+                <Link href="/chat" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.assistant}
+                </Link>
+                <Link href="/about" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink-navy hover:bg-surface-muted">
+                  {t.about}
+                </Link>
+                <div className="pt-3 flex flex-col gap-2 border-t border-ink-navy/10">
+                  <Link
+                    href="/login"
+                    className="w-full rounded-lg border border-ink-navy/20 px-4 py-2.5 text-center text-sm font-semibold text-ink-navy hover:bg-surface-muted"
+                  >
+                    {t.signIn}
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="w-full rounded-lg bg-saffron px-4 py-2.5 text-center text-sm font-semibold text-ink-navy"
+                  >
+                    {t.getStarted}
+                  </Link>
+                </div>
+              </>
+            )}
+          </nav>
+        )}
       </header>
-
-      {/* Universal Back to Dashboard Header Strip for Logged-In Users on Sub-Pages */}
-      {showBackButton && (
-        <div className="bg-gradient-to-r from-orange-50/90 via-[#FFF9F3] to-white border-b border-orange-100/80 px-6 lg:px-10 py-2.5 shadow-2xs">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#1B2B4B] hover:text-orange-600 transition-all py-0.5 group"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-500/15 text-orange-600 group-hover:bg-orange-500 group-hover:text-white transition-colors shadow-2xs">
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                  <path d="M15 19l-7-7 7-7" />
-                </svg>
-              </span>
-              <span>Back to Dashboard</span>
-            </Link>
-            <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-gray-500">
-              <span>Citizen Workspace</span>
-              <span className="h-2 w-2 rounded-full bg-verified-teal animate-pulse" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Back to Home Header Strip for Logged-Out Users on Sub-Pages */}
-      {showBackToHome && (
-        <div className="bg-gradient-to-r from-slate-50 via-white to-white border-b border-gray-100 px-6 lg:px-10 py-2.5 shadow-2xs">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#1B2B4B] hover:text-orange-600 transition-all py-0.5 group"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200/60 text-slate-700 group-hover:bg-orange-500 group-hover:text-white transition-colors">
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                  <path d="M15 19l-7-7 7-7" />
-                </svg>
-              </span>
-              <span>Back to Home</span>
-            </Link>
-          </div>
-        </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 }
 
 export default Navbar;
-

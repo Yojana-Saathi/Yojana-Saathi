@@ -2,9 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "outline" | "ghost";
+  variant?: "primary" | "secondary" | "outline" | "ghost" | "green";
   size?: "sm" | "md" | "lg";
   href?: string;
   target?: string;
@@ -23,25 +24,28 @@ export function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    "inline-flex items-center justify-center font-semibold transition-all duration-200 rounded-full focus:outline-none focus:ring-2 focus:ring-orange-500/50 disabled:opacity-60 disabled:cursor-not-allowed";
+    "inline-flex items-center justify-center gap-2 font-semibold transition-[background-color,border-color,color,transform,box-shadow] duration-200 rounded-lg focus-visible:outline-2 focus-visible:outline-chakra-blue focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer";
 
   const variants = {
     primary:
-      "bg-orange-500 hover:bg-orange-600 text-white shadow-md shadow-orange-500/25 active:scale-[0.98]",
+      "bg-saffron hover:bg-saffron-hover text-ink-navy shadow-sm shadow-ink-navy/10 border border-ink-navy/10 active:scale-[0.98]",
     secondary:
-      "bg-[#1B2B4B] hover:bg-[#15223A] text-white shadow-md shadow-[#1B2B4B]/20 active:scale-[0.98]",
+      "bg-ink-navy hover:bg-ink-navy-700 text-white shadow-sm shadow-ink-navy/15 active:scale-[0.98]",
+    green:
+      "bg-india-green hover:bg-verified-teal-600 text-white shadow-sm shadow-india-green/20 active:scale-[0.98]",
     outline:
-      "border border-gray-200 hover:border-gray-300 text-gray-700 hover:bg-gray-50 active:scale-[0.98]",
-    ghost: "text-gray-600 hover:text-gray-900 hover:bg-gray-100",
+      "border border-ink-navy/20 bg-surface-elevated hover:border-chakra-blue/50 hover:bg-surface-muted text-ink-navy active:scale-[0.98]",
+    ghost:
+      "text-ink-navy/80 hover:text-ink-navy hover:bg-surface-muted",
   };
 
   const sizes = {
-    sm: "px-4 py-1.5 text-xs",
-    md: "px-6 py-2.5 text-sm",
-    lg: "px-8 py-3.5 text-base",
+    sm: "px-3.5 py-1.5 text-xs",
+    md: "px-5 py-2.5 text-sm",
+    lg: "px-6 py-3 text-base",
   };
 
-  const classes = `${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`;
+  const classes = cn(baseStyles, variants[variant], sizes[size], className);
 
   if (href) {
     return (

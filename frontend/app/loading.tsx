@@ -1,15 +1,12 @@
 export default function Loading() {
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-gradient-to-br from-[#0B1E3D] via-[#0F2645] to-[#142E4D]">
-      <div className="w-[300px] max-w-full px-4 sm:w-[400px]">
-        <video
-          src="/assets/loader-ring.mp4"
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full"
+    <div className="flex min-h-[60vh] items-center justify-center bg-warm-paper">
+      <div className="flex flex-col items-center gap-3">
+        <div
+          className="h-8 w-8 animate-spin rounded-full border-2 border-ink-navy/15 border-t-chakra-blue"
+          aria-hidden="true"
         />
+        <p className="text-sm font-medium text-ink-navy/70">Loading…</p>
       </div>
     </div>
   );

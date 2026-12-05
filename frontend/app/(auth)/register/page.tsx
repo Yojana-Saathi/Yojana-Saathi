@@ -35,6 +35,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     try {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const rgEls = pageRef.current?.querySelectorAll(".rg-hero, .rg-card");
       if (rgEls?.length) gsap.killTweensOf(rgEls);
       const ctx = gsap.context(() => {

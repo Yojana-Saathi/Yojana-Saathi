@@ -10,6 +10,9 @@ import { getCategoryInfo, normalizeCategoryKey } from "@/lib/categories";
 // ─── GSAP entrance ───────────────────────────────────────────────────────────
 const useGSAPAnimation = (pageRef: React.RefObject<HTMLDivElement | null>, deps: unknown[]) => {
   useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     let cleanup: (() => void) | undefined;
     (async () => {
       const gsap = (await import("gsap")).default;
@@ -49,7 +52,7 @@ function ScoreRing({ score }: { score: number }) {
   const r = 18;
   const circ = 2 * Math.PI * r;
   const dash = (pct / 100) * circ;
-  const color = pct >= 70 ? "#0D9488" : pct >= 40 ? "#F59E0B" : "#64748B";
+  const color = pct >= 70 ? "#138808" : pct >= 40 ? "#9A5B00" : "#163A70";
   return (
     <svg width="48" height="48" className="shrink-0" viewBox="0 0 48 48">
       <circle cx="24" cy="24" r={r} fill="none" stroke="#F1F5F9" strokeWidth="5" />
