@@ -1,98 +1,325 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { Button } from "@/components/ui/button";
+import { SITE_STATS } from "@/lib/site-stats";
+
+gsap.registerPlugin(useGSAP);
 
 export default function AboutPage() {
   const pageRef = useRef<HTMLDivElement>(null);
+  const [zoomedDiagram, setZoomedDiagram] = useState<{ src: string; title: string } | null>(null);
 
   useEffect(() => {
-    try {
-      const abEls = pageRef.current?.querySelectorAll(".ab-hero, .ab-section, .ab-step");
-      if (abEls?.length) gsap.killTweensOf(abEls);
-      const ctx = gsap.context(() => {
-        gsap.fromTo(".ab-hero", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out", clearProps: "all" });
-        gsap.fromTo(".ab-section", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.1, delay: 0.2, ease: "power2.out", clearProps: "all" });
-        gsap.fromTo(".ab-step", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.12, delay: 0.35, ease: "power2.out", clearProps: "all" });
-      }, pageRef);
-      return () => ctx.revert();
-    } catch { return; }
-  }, []);
+    if (!zoomedDiagram) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomedDiagram(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomedDiagram]);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          ".ab-in",
+          { autoAlpha: 0, y: 16 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.5,
+            stagger: 0.08,
+            ease: "power2.out",
+            clearProps: "transform",
+          }
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: pageRef }
+  );
 
   return (
-    <div ref={pageRef} className="flex min-h-screen flex-col">
-      <main className="flex-1 bg-gradient-to-b from-white to-warm-paper">
-        <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <div className="ab-hero text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-signal-orange/20 to-signal-orange/5 ring-1 ring-signal-orange/20 shadow-sm">
-              <img src="/assets/logo-bg.png" alt="YojanaSaathi" className="h-full w-full object-contain" loading="lazy" />
+    <div ref={pageRef} className="min-h-screen bg-warm-paper">
+      {/* Editorial Civic Hero */}
+      <section className="border-b border-ink-navy/10 bg-surface-elevated">
+        <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+          <div className="max-w-3xl space-y-5">
+            <div className="ab-in inline-flex items-center gap-2 rounded-full border border-india-green/25 bg-verified-teal-50 px-3 py-1 text-xs font-semibold text-india-green-text">
+              <span className="h-1.5 w-1.5 rounded-full bg-india-green" aria-hidden="true" />
+              Open Source · MIT License · Independent Civic Tech
             </div>
-            <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight text-ink-navy sm:text-4xl lg:text-5xl">
-              About YojanaSaathi
+
+            <h1 className="ab-in font-display text-4xl font-semibold leading-[1.12] tracking-tight text-ink-navy sm:text-5xl">
+              India&apos;s open-source welfare discovery platform
             </h1>
-            <p className="mt-4 text-base leading-relaxed text-slate-blue sm:text-lg max-w-xl mx-auto">
-              We built this because discovering what you&apos;re entitled to should not be the hardest part of accessing welfare.
+
+            <p className="ab-in text-base leading-relaxed text-slate-blue sm:text-lg">
+              We match citizens to central and state welfare schemes they qualify for — completely free, deterministically auditable, and open source. No government affiliation, no fees, and no AI black boxes.
             </p>
-          </div>
 
-          <div className="mt-14 space-y-10">
-            <section className="ab-section">
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-ink-navy">The problem</h2>
-              <div className="mt-4 space-y-4 text-sm leading-relaxed text-slate-blue sm:text-base">
-                <p>India runs hundreds of welfare schemes across central and state governments — pension support, health coverage, housing subsidies, education scholarships, agricultural assistance. Together they represent billions of rupees in unclaimed benefits each year.</p>
-                <p>The barrier is not eligibility — it&apos;s <strong className="font-semibold text-ink-navy">discovery</strong>. Schemes are published across different ministry websites, in different formats, with different application windows. A farmer in Odisha may qualify for PM-KISAN, KALIA, Ayushman Bharat, and a state-specific housing scheme — but has no single place to check all of them at once.</p>
-                <p>YojanaSaathi solves that: tell us about yourself once, and we match you against every scheme we have mapped, show you what you qualify for, what documents you need, and help you apply.</p>
-              </div>
-            </section>
-
-            <section className="ab-section">
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-ink-navy">How it works</h2>
-              <div className="mt-5 grid gap-5 sm:grid-cols-3">
-                {[
-                  { step: "1", title: "Create your profile", desc: "Enter basic details — age, income, state, occupation. Takes about 2 minutes." },
-                  { step: "2", title: "We match you", desc: "Our deterministic rule engine checks every scheme against your profile. No AI black boxes — every result is auditable." },
-                  { step: "3", title: "Apply with confidence", desc: "See what you qualify for, what documents you&apos;re missing, and get a pre-filled application draft for each scheme." },
-                ].map((item) => (
-                  <div key={item.step} className="ab-step rounded-xl border border-ink-navy/10 bg-white p-5 shadow-sm hover:shadow-md transition-all">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-signal-orange/20 to-signal-orange/5 text-sm font-bold text-signal-orange ring-1 ring-signal-orange/20">
-                      {item.step}
-                    </div>
-                    <h3 className="mt-3 font-display text-lg font-semibold text-ink-navy">{item.title}</h3>
-                    <p className="mt-1 text-sm text-slate-blue">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="ab-section">
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-ink-navy">Who built this</h2>
-              <div className="mt-4 space-y-4 text-sm leading-relaxed text-slate-blue sm:text-base">
-                <p>YojanaSaathi is built by two independent developers as an open-source project under the{" "}
-                  <a href="https://github.com/Yojana-Saathi" target="_blank" rel="noopener noreferrer" className="font-medium text-signal-orange underline underline-offset-2">Yojana-Saathi</a>{" "}
-                  organization on GitHub. We are not a company, not a startup, and not affiliated with any government.</p>
-                <p>Our backgrounds span civic tech, data engineering, and product design. We started this project because we believe that access to welfare information should not depend on which websites you know to visit or which officials you can ask.</p>
-                <p>The entire codebase is open-source — you can inspect it, contribute to it, or fork it. We welcome contributions from developers, scheme experts, translators, and anyone who wants to help make welfare discovery easier.</p>
-              </div>
-            </section>
-
-            <section className="ab-section rounded-xl border border-caution-amber/20 bg-gradient-to-br from-caution-amber/[0.04] to-transparent px-6 py-5">
-              <h3 className="font-display text-lg font-semibold text-caution-amber">A note on independence</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-blue">
-                YojanaSaathi is <strong>not</strong> a Government of India product. We are not funded by, affiliated with, or endorsed by any government entity. We do not represent any ministry or department. The scheme data we use is sourced from publicly available information published by the respective government authorities. Always verify eligibility and application procedures with the relevant department before applying.
-              </p>
-            </section>
-
-            <div className="ab-section flex flex-col gap-3 sm:flex-row">
-              <Button href="/register" size="lg">
-                Check your eligibility
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+            <div className="ab-in flex flex-wrap gap-3 pt-1">
+              <Button href="/register" variant="primary" size="md">
+                Check My Eligibility
               </Button>
-              <Button href="/get-involved" variant="outline" size="lg">Get involved</Button>
+              <Button
+                href="https://github.com/Yojana-Saathi/Yojana-Saathi"
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="outline"
+                size="md"
+              >
+                View on GitHub
+              </Button>
             </div>
           </div>
         </div>
-      </main>
+      </section>
+
+      {/* Unified Stats Band (Single Source of Truth) */}
+      <section aria-label="Platform metrics" className="border-b border-ink-navy/10 bg-warm-paper">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 divide-y divide-ink-navy/10 sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
+            {[
+              { value: SITE_STATS.totalSchemesDisplay, label: "Schemes mapped" },
+              { value: SITE_STATS.statesAndUTsDisplay, label: "States & UTs covered" },
+              { value: SITE_STATS.deterministicScoreDisplay, label: "Deterministic scoring" },
+              { value: "₹0", label: "Cost to citizens" },
+            ].map((s) => (
+              <div key={s.label} className="py-7 px-4 text-center">
+                <p className="font-display text-3xl font-semibold text-ink-navy tabular-nums">
+                  {s.value}
+                </p>
+                <p className="mt-1 text-xs font-medium text-slate-blue">
+                  {s.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Main Content */}
+      <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8 space-y-16">
+        {/* Problem */}
+        <section className="grid gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <h2 className="font-display text-2xl font-semibold text-ink-navy">
+              Why welfare discovery is broken
+            </h2>
+          </div>
+          <div className="lg:col-span-8 space-y-4 text-base leading-relaxed text-slate-blue">
+            <p>
+              India runs {SITE_STATS.totalSchemesDisplay} welfare schemes across central and state governments — pension support, health coverage, housing subsidies, scholarships, and agricultural assistance. Together they represent{" "}
+              <strong className="font-semibold text-ink-navy">
+                {SITE_STATS.unclaimedBenefitsDisplay} in estimated unclaimed benefits
+              </strong>
+              .
+            </p>
+            <p>
+              The barrier isn&apos;t eligibility — it&apos;s discovery. Schemes are scattered across ministry portals in different formats. A farmer in Odisha may qualify for PM-KISAN, KALIA, Ayushman Bharat, and a state housing scheme — with no single place to check all of them at once.
+            </p>
+            <p>
+              YojanaSaathi lets citizens enter their profile once and matches them deterministically against every mapped scheme, showing missing documents and pre-filled application drafts.
+            </p>
+          </div>
+        </section>
+
+        <hr className="border-ink-navy/10" />
+
+        {/* Architecture & Pipeline SVGs */}
+        <section className="space-y-8">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-2xl font-semibold text-ink-navy sm:text-3xl">
+              Transparent architecture
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-blue">
+              Eligibility scoring is strictly rule-based and deterministic. Language models are used only for plain-language Q&amp;A and drafting assistance.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="rounded-2xl border border-ink-navy/12 bg-surface-elevated p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-base font-semibold text-ink-navy">
+                  Deterministic + AI Agent Pipeline
+                </h3>
+                <span className="text-xs font-semibold text-chakra-blue">Click to zoom</span>
+              </div>
+              <p className="mt-1 mb-4 text-xs text-slate-blue">
+                How a citizen profile flows through rule evaluation, document checks, and drafting.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setZoomedDiagram({
+                    src: "/assets/agent-pipeline.svg",
+                    title: "Deterministic + AI Agent Pipeline",
+                  })
+                }
+                aria-label="Zoom Deterministic + AI Agent Pipeline diagram"
+                className="group relative block w-full overflow-hidden rounded-xl border border-ink-navy/10 bg-warm-paper p-3 text-left transition-colors hover:border-chakra-blue cursor-zoom-in"
+              >
+                <img
+                  src="/assets/agent-pipeline.svg"
+                  alt="YojanaSaathi agent pipeline diagram"
+                  width={600}
+                  height={360}
+                  loading="lazy"
+                  className="h-auto w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-ink-navy/12 bg-surface-elevated p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-base font-semibold text-ink-navy">
+                  System Architecture
+                </h3>
+                <span className="text-xs font-semibold text-chakra-blue">Click to zoom</span>
+              </div>
+              <p className="mt-1 mb-4 text-xs text-slate-blue">
+                Next.js frontend, FastAPI rule engine, Supabase auth &amp; encrypted document storage.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setZoomedDiagram({
+                    src: "/assets/system-architecture.svg",
+                    title: "System Architecture",
+                  })
+                }
+                aria-label="Zoom System Architecture diagram"
+                className="group relative block w-full overflow-hidden rounded-xl border border-ink-navy/10 bg-warm-paper p-3 text-left transition-colors hover:border-chakra-blue cursor-zoom-in"
+              >
+                <img
+                  src="/assets/system-architecture.svg"
+                  alt="YojanaSaathi system architecture diagram"
+                  width={600}
+                  height={360}
+                  loading="lazy"
+                  className="h-auto w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <hr className="border-ink-navy/10" />
+
+        {/* Team & Contributors */}
+        <section className="grid gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <h2 className="font-display text-2xl font-semibold text-ink-navy">
+              Who built this
+            </h2>
+          </div>
+          <div className="lg:col-span-8 space-y-5 text-base leading-relaxed text-slate-blue">
+            <p>
+              YojanaSaathi is maintained by independent developers under the{" "}
+              <a
+                href="https://github.com/Yojana-Saathi"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-chakra-blue underline underline-offset-2"
+              >
+                Yojana-Saathi
+              </a>{" "}
+              organization on GitHub. We are not a company or a government body.
+            </p>
+
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {[
+                { name: "Prem Rajesh", handle: "PREMRAJESH", href: "https://github.com/PREMRAJESH" },
+                { name: "Dvij Joshi", handle: "Dvij-Joshi", href: "https://github.com/Dvij-Joshi" },
+              ].map((person) => (
+                <a
+                  key={person.handle}
+                  href={person.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-3 rounded-xl border border-ink-navy/12 bg-surface-elevated px-4 py-3 text-sm transition-colors hover:border-chakra-blue/40"
+                >
+                  <div>
+                    <p className="font-semibold text-ink-navy group-hover:text-chakra-blue transition-colors">
+                      {person.name}
+                    </p>
+                    <p className="text-xs text-slate-blue">@{person.handle}</p>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Star / Contribute Callout */}
+        <section className="flex flex-col gap-6 rounded-2xl bg-ink-navy p-8 text-white sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-white">
+              Contribute or star on GitHub
+            </h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-300">
+              Help us map more state schemes, translate summaries into regional languages, or improve accessibility.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link
+              href="/get-involved"
+              className="rounded-lg border border-white/20 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+            >
+              Get Involved
+            </Link>
+            <a
+              href="https://github.com/Yojana-Saathi/Yojana-Saathi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg bg-saffron hover:bg-saffron-hover px-5 py-2.5 text-sm font-semibold text-ink-navy transition-colors"
+            >
+              Star on GitHub
+            </a>
+          </div>
+        </section>
+      </div>
+
+      {/* Zoomed Diagram Lightbox Modal */}
+      {zoomedDiagram && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={zoomedDiagram.title}
+          onClick={() => setZoomedDiagram(null)}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-ink-navy/85 p-4 sm:p-8 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-surface-elevated shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-ink-navy/10 bg-ink-navy px-5 py-3.5 text-white">
+              <h3 className="font-display text-base font-semibold">{zoomedDiagram.title}</h3>
+              <button
+                type="button"
+                onClick={() => setZoomedDiagram(null)}
+                aria-label="Close diagram preview"
+                className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer"
+              >
+                Close (Esc)
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto overscroll-contain bg-[#091326] p-4 sm:p-6">
+              <img
+                src={zoomedDiagram.src}
+                alt={zoomedDiagram.title}
+                className="mx-auto h-auto w-full max-w-5xl object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

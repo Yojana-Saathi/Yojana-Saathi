@@ -11,6 +11,7 @@ a standard error shape on every failure (no raw tracebacks leak to clients).
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 import jwt
 from contextlib import asynccontextmanager
@@ -37,7 +38,7 @@ from .core.scheme_loader import load_schemes
 from .core.security import build_limiter, configure_cors
 from .core.supabase_client import get_service_role_client
 from .core.auth import AuthenticatedUser, get_current_user, get_current_user_client, verify_internal_secret
-from .llm.gemini_client import GeminiClient
+from .llm.groq_client import GroqClient
 from .models.enums import ErrorCode, ProcessingStatus, GOV_ID_KEYS, Gender, Occupation, SocialCategory, DisabilityStatus, EducationLevel
 from .models.response_models import (
     DraftResponse,
@@ -62,6 +63,29 @@ def _error_payload(message: str, code: ErrorCode) -> dict:
     }
 
 
+async def _keep_alive_loop(port: int = 8000) -> None:
+    """Ping /api/health every 5 minutes to prevent Render free-tier spin-down.
+
+    Render considers a service inactive when it receives no inbound HTTP
+    traffic for 15 minutes. By making a loopback request to our own health
+    endpoint every 5 minutes we guarantee continuous activity without any
+    external dependency (UptimeRobot, cron-job.org, etc.).
+    """
+    import httpx
+
+    url = f"http://127.0.0.1:{port}/api/health"
+    logger = get_logger("keep_alive")
+    await asyncio.sleep(30)  # wait for app to fully start before first ping
+    while True:
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                resp = await client.get(url)
+            logger.info("keep_alive_ping", status=resp.status_code)
+        except Exception as exc:
+            logger.warning("keep_alive_ping_failed", error=str(exc))
+        await asyncio.sleep(5 * 60)  # ping every 5 minutes
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Load schemes and initialize shared services once at startup."""
@@ -73,18 +97,67 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.schemes = schemes
     app.state.schemes_by_id = {s.scheme_id: s for s in schemes}
-    app.state.llm = GeminiClient(settings)
+    app.state.llm = GroqClient(settings)
     app.state.request_cache = RequestCache(
         ttl_seconds=settings.request_cache_ttl_seconds,
         max_size=settings.request_cache_max_size,
     )
+
+    # Auto-seed local schemes into Supabase DB on startup so DB is never out of sync
+    try:
+        if settings.supabase_url and settings.supabase_service_role_key:
+            service_client = get_service_role_client()
+            payload = [
+                {
+                    "scheme_id": s.scheme_id,
+                    "scheme_name": s.scheme_name,
+                    "scheme_category": s.scheme_category.value,
+                    "issuing_authority": s.issuing_authority,
+                    "eligibility_rules": s.eligibility_rules.model_dump(),
+                    "benefit_summary": s.benefit_summary,
+                    "benefit_value_estimate": s.benefit_value_estimate,
+                    "required_documents": s.required_documents,
+                    "application_url": s.application_url,
+                    "is_active": True,
+                }
+                for s in schemes
+            ]
+            for i in range(0, len(payload), 500):
+                service_client.table("schemes").upsert(payload[i : i + 500], on_conflict="scheme_id").execute()
+            logger.info("schemes_seeded_to_db", count=len(payload))
+
+            # Ensure citizen-documents storage bucket exists dynamically
+            try:
+                if hasattr(service_client.storage, "list_buckets"):
+                    buckets = service_client.storage.list_buckets()
+                    bucket_names = [getattr(b, "name", getattr(b, "id", str(b))) for b in buckets]
+                    if "citizen-documents" not in bucket_names:
+                        service_client.storage.create_bucket("citizen-documents", options={"public": False})
+                        logger.info("storage_bucket_created", name="citizen-documents")
+            except Exception as bucket_err:
+                logger.warning("storage_bucket_check_failed", error=str(bucket_err))
+    except Exception as exc:
+        logger.warning("schemes_seed_failed", error=str(exc))
+
     logger.info(
         "startup_complete",
         scheme_count=len(schemes),
         llm_active=app.state.llm.available,
         environment=settings.environment,
     )
+
+    # Launch keep-alive background task to prevent Render free-tier spin-down.
+    import os as _os
+    _port = int(_os.environ.get("PORT", "8000"))
+    keep_alive_task = asyncio.create_task(_keep_alive_loop(_port))
+
     yield
+
+    keep_alive_task.cancel()
+    try:
+        await keep_alive_task
+    except asyncio.CancelledError:
+        pass
     logger.info("shutdown")
 
 
@@ -103,6 +176,11 @@ def create_app() -> FastAPI:
     limiter = build_limiter(settings)
     app.state.limiter = limiter
     app.add_middleware(SlowAPIMiddleware)
+
+    # Defensive Guardrails: Payload size limits & Enterprise Security headers
+    from .core.guardrails import PayloadSizeLimitMiddleware, SecurityHeadersMiddleware
+    app.add_middleware(PayloadSizeLimitMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # CORS with explicit allowlist (never "*").
     configure_cors(app, settings)
@@ -126,7 +204,12 @@ def _register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_handler(request: Request, exc: RequestValidationError):
-        # 422 with the standard error shape; do not echo internal structures.
+        # Log the exact validation errors server-side to diagnose 422 issues.
+        logger.warning(
+            "request_validation_error",
+            path=request.url.path,
+            errors=exc.errors(),
+        )
         return JSONResponse(
             status_code=422,
             content=_error_payload(
@@ -149,8 +232,239 @@ def _register_error_handlers(app: FastAPI) -> None:
 
 def _register_routes(app: FastAPI) -> None:
     logger = get_logger("api")
+    limiter = app.state.limiter
+    from .core.guardrails import SanitizerEngine
+
+    @app.get("/api/intake")
+    @app.get("/api/matches")
+    async def get_matches(auth: AuthenticatedUser = Depends(get_current_user_client)):
+        """Return existing eligibility matches for the current user."""
+        user_id = auth.user_id
+        supabase = auth.supabase
+        try:
+            res = supabase.table("eligibility_matches").select("*, schemes(*)").eq("user_id", user_id).order("priority_rank", desc=False).execute()
+            matches = []
+            for row in res.data:
+                scheme = row.get("schemes") or {}
+                matches.append({
+                    "scheme_id": scheme.get("scheme_id", ""),
+                    "scheme_name": scheme.get("scheme_name", ""),
+                    "scheme_category": scheme.get("scheme_category", ""),
+                    "issuing_authority": scheme.get("issuing_authority", ""),
+                    "match_score": row.get("match_score", 0.0),
+                    "eligibility_match_score": row.get("match_score", 0.0),
+                    "benefit_summary": scheme.get("benefit_summary", ""),
+                    "benefit_value_estimate": scheme.get("benefit_value_estimate", ""),
+                    "missing_documents": row.get("missing_documents") or [],
+                    "priority_rank": row.get("priority_rank", 1),
+                    "application_url": scheme.get("application_url", ""),
+                    "id": row.get("id", ""),
+                    "matched_at": row.get("matched_at", "")
+                })
+            return {"ranked_schemes": matches, "eligible_schemes": matches, "total_eligible_count": len(matches), "last_refreshed": matches[0].get("matched_at") if matches else None}
+        except Exception as exc:
+            logger.error("get_matches_failed", error=str(exc))
+            return {"ranked_schemes": [], "eligible_schemes": [], "total_eligible_count": 0, "last_refreshed": None}
+
+    @app.post("/api/matches/refresh")
+    @limiter.limit("10/minute")
+    async def refresh_matches(
+        request: Request,
+        auth: AuthenticatedUser = Depends(get_current_user_client)
+    ):
+        """Re-run the full eligibility pipeline for the current user.
+        Rate-limited: minimum 1 hour between refreshes."""
+        user_id = auth.user_id
+        supabase = auth.supabase
+        COOLDOWN_SECONDS = 3600  # 1 hour
+
+        try:
+            # ── 1. Cooldown check ─────────────────────────────────────────────
+            latest = (
+                supabase.table("eligibility_matches")
+                .select("matched_at")
+                .eq("user_id", user_id)
+                .order("matched_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            if latest.data:
+                from datetime import datetime, timezone
+                raw_ts = latest.data[0].get("matched_at")
+                if raw_ts:
+                    try:
+                        last_ts = datetime.fromisoformat(raw_ts.replace("Z", "+00:00"))
+                        now = datetime.now(timezone.utc)
+                        elapsed = (now - last_ts).total_seconds()
+                        if elapsed < COOLDOWN_SECONDS:
+                            remaining = int(COOLDOWN_SECONDS - elapsed)
+                            return JSONResponse(
+                                status_code=429,
+                                content={
+                                    "error": "rate_limited",
+                                    "message": f"Please wait {remaining // 60}m {remaining % 60}s before refreshing again.",
+                                    "retry_after_seconds": remaining,
+                                    "last_refreshed": raw_ts,
+                                }
+                            )
+                    except Exception:
+                        pass  # If parse fails, allow the refresh
+
+            # ── 2. Load current citizen profile from DB ───────────────────────
+            profile_res = (
+                supabase.table("citizen_profiles")
+                .select("*")
+                .eq("user_id", user_id)
+                .eq("is_current", True)
+                .execute()
+            )
+            if not profile_res.data:
+                return JSONResponse(
+                    status_code=404,
+                    content={"error": "no_profile", "message": "Complete your profile before refreshing matches."}
+                )
+            p = profile_res.data[0]
+
+            # ── 3. Load current documents from DB ────────────────────────────
+            docs_res = (
+                supabase.table("documents")
+                .select("doc_type")
+                .eq("user_id", user_id)
+                .neq("verification_status", "rejected")
+                .execute()
+            )
+            db_docs = {d["doc_type"] for d in docs_res.data}
+            gov_ids = {
+                "aadhaar": "aadhaar" in db_docs,
+                "income_certificate": "income_certificate" in db_docs,
+                "caste_certificate": "caste_certificate" in db_docs,
+                "ration_card": "ration_card" in db_docs
+            }
+
+            # ── 4. Build CitizenProfile Pydantic model safely ─────────────────
+            profile = CitizenProfile(
+                full_name=p.get("full_name") or "Citizen",
+                age=p.get("age") if p.get("age") is not None else 0,
+                gender=Gender(p.get("gender")) if p.get("gender") else Gender.OTHER,
+                state=p.get("state") or "",
+                district=p.get("district") or "",
+                annual_income=float(p.get("annual_income")) if p.get("annual_income") not in (None, "") else 0.0,
+                occupation=Occupation(p.get("occupation")) if p.get("occupation") else Occupation.OTHER,
+                social_category=SocialCategory(p.get("social_category")) if p.get("social_category") else SocialCategory.GENERAL,
+                disability_status=DisabilityStatus(p.get("disability_status")) if p.get("disability_status") else DisabilityStatus.NONE,
+                family_size=p.get("family_size") if p.get("family_size") is not None else 1,
+                has_bpl_card=bool(p.get("has_bpl_card")) if p.get("has_bpl_card") is not None else False,
+                land_owned_acres=float(p.get("land_owned_acres")) if p.get("land_owned_acres") not in (None, "") else 0.0,
+                education_level=EducationLevel(p.get("education_level")) if p.get("education_level") else EducationLevel.NONE,
+                gov_id_available=gov_ids
+            )
+
+            # ── 5. Fetch all active schemes ───────────────────────────────────
+            db_schemes = supabase.table("schemes").select("*").eq("is_active", True).execute()
+            schemes = []
+            slug_to_uuid = {}
+            for row in db_schemes.data:
+                try:
+                    schemes.append(Scheme(
+                        scheme_id=row["scheme_id"],
+                        scheme_name=row["scheme_name"],
+                        scheme_category=row["scheme_category"],
+                        issuing_authority=row["issuing_authority"],
+                        eligibility_rules=EligibilityRules(**row["eligibility_rules"]),
+                        benefit_summary=row["benefit_summary"],
+                        benefit_value_estimate=row["benefit_value_estimate"],
+                        required_documents=row["required_documents"],
+                        application_url=row["application_url"]
+                    ))
+                    slug_to_uuid[row["scheme_id"]] = row.get("id", row["scheme_id"])
+                except Exception:
+                    continue
+
+            if not schemes:
+                schemes = list(request.app.state.schemes)
+                slug_to_uuid = {s.scheme_id: s.scheme_id for s in schemes}
+
+            # ── 6. Run the full agent matching pipeline ───────────────────────
+            request_id = str(uuid.uuid4())
+            output = await run_intake_pipeline(
+                profile=profile,
+                request_id=request_id,
+                schemes=tuple(schemes),
+                llm=request.app.state.llm,
+                user_id=user_id
+            )
+
+            # ── 7. DELETE ALL existing matches, then INSERT fresh ones ────────
+            # Always delete all first for a clean slate
+            supabase.table("eligibility_matches").delete().eq("user_id", user_id).execute()
+
+            now_iso = None
+            inserted = 0
+            from datetime import datetime, timezone
+            now_iso = datetime.now(timezone.utc).isoformat()
+
+            for match in output.response.eligible_schemes:
+                scheme_uuid = slug_to_uuid.get(match.scheme_id)
+                if scheme_uuid:
+                    supabase.table("eligibility_matches").insert({
+                        "user_id": user_id,
+                        "scheme_id": scheme_uuid,
+                        "match_score": match.eligibility_match_score,
+                        "missing_documents": match.missing_documents,
+                        "priority_rank": match.priority_rank,
+                        "matched_at": now_iso,
+                    }).execute()
+                    inserted += 1
+
+            logger.info(
+                "matches_refreshed",
+                user_id=user_id,
+                eligible_count=inserted,
+            )
+
+            return {
+                "status": "success",
+                "eligible_count": inserted,
+                "last_refreshed": now_iso,
+                "message": f"Found {inserted} eligible schemes. Dashboard updated.",
+            }
+
+        except Exception as exc:
+            capture_exception(exc)
+            logger.error("refresh_matches_failed", error=str(exc))
+            return JSONResponse(
+                status_code=500,
+                content=_error_payload("Failed to refresh matches. Please try again later.", ErrorCode.INTERNAL_ERROR)
+            )
+
+    @app.delete("/api/user")
+    async def delete_user(auth: AuthenticatedUser = Depends(get_current_user_client)):
+        """Delete the current user's profile, documents, matches, applications, and auth account."""
+        user_id = auth.user_id
+        supabase = auth.supabase
+        try:
+            # 1. Delete associated data
+            supabase.table("eligibility_matches").delete().eq("user_id", user_id).execute()
+            supabase.table("citizen_profiles").delete().eq("user_id", user_id).execute()
+            supabase.table("documents").delete().eq("user_id", user_id).execute()
+            supabase.table("applications").delete().eq("user_id", user_id).execute()
+            
+            # 2. Delete user from Supabase Auth
+            from .core.supabase_client import get_service_role_client
+            admin_client = get_service_role_client()
+            admin_client.auth.admin.delete_user(user_id)
+            
+            return {"status": "success", "message": "Account successfully deleted."}
+        except Exception as e:
+            capture_exception(e)
+            logger.error("delete_user_failed", user_id=user_id, error=str(e))
+            return JSONResponse(
+                status_code=500,
+                content=_error_payload("Failed to delete account. Please try again later.", ErrorCode.INTERNAL_ERROR)
+            )
 
     @app.post("/api/intake", response_model=IntakeResponse)
+    @limiter.limit("10/minute")
     async def intake(
         request: Request,
         profile: CitizenProfile,
@@ -162,11 +476,8 @@ def _register_routes(app: FastAPI) -> None:
         # Bind request_id to the log context; NEVER log the full profile.
         structlog.contextvars.bind_contextvars(request_id=request_id)
         try:
-            
-            # 1. Flip is_current to False for existing user profiles in a transaction/sequence
-            supabase.table("citizen_profiles").update({"is_current": False}).eq("user_id", user_id).eq("is_current", True).execute()
-            
-            # 2. Insert new current profile
+            # Upsert profile — single operation handles both first-time and updates.
+            # The UNIQUE(user_id) constraint means on conflict it updates in-place.
             profile_dict = {
                 "user_id": user_id,
                 "full_name": profile.full_name.strip(),
@@ -184,7 +495,7 @@ def _register_routes(app: FastAPI) -> None:
                 "education_level": profile.education_level.value,
                 "is_current": True
             }
-            supabase.table("citizen_profiles").insert(profile_dict).execute()
+            supabase.table("citizen_profiles").upsert(profile_dict, on_conflict="user_id").execute()
 
             # 3. Seed documents table with available IDs checked in the intake form
             existing_docs = supabase.table("documents").select("doc_type").eq("user_id", user_id).execute()
@@ -198,23 +509,33 @@ def _register_routes(app: FastAPI) -> None:
                         "verification_status": "verified"
                     }).execute()
 
-            # 4. Fetch active schemes from database
-            db_schemes = supabase.table("schemes").select("*").eq("is_active", True).execute()
+            # 4. Fetch active schemes from database (fallback to local verified schemes if empty/error)
             schemes = []
-            for row in db_schemes.data:
-                schemes.append(Scheme(
-                    scheme_id=row["scheme_id"],
-                    scheme_name=row["scheme_name"],
-                    scheme_category=row["scheme_category"],
-                    issuing_authority=row["issuing_authority"],
-                    eligibility_rules=EligibilityRules(**row["eligibility_rules"]),
-                    benefit_summary=row["benefit_summary"],
-                    benefit_value_estimate=row["benefit_value_estimate"],
-                    required_documents=row["required_documents"],
-                    application_url=row["application_url"]
-                ))
+            slug_to_uuid = {}
+            try:
+                db_schemes = supabase.table("schemes").select("*").eq("is_active", True).execute()
+                for row in db_schemes.data:
+                    schemes.append(Scheme(
+                        scheme_id=row["scheme_id"],
+                        scheme_name=row["scheme_name"],
+                        scheme_category=row["scheme_category"],
+                        issuing_authority=row["issuing_authority"],
+                        eligibility_rules=EligibilityRules(**row["eligibility_rules"]),
+                        benefit_summary=row["benefit_summary"],
+                        benefit_value_estimate=row["benefit_value_estimate"],
+                        required_documents=row["required_documents"],
+                        application_url=row["application_url"]
+                    ))
+                    slug_to_uuid[row["scheme_id"]] = row.get("id", row["scheme_id"])
+            except Exception as exc:
+                logger.warning("fetch_db_schemes_failed", error=str(exc))
+
+            if not schemes:
+                schemes = list(request.app.state.schemes)
+                slug_to_uuid = {s.scheme_id: s.scheme_id for s in schemes}
 
             # 5. Run pipeline using newly updated documents mapping
+
             output = await run_intake_pipeline(
                 profile=profile,
                 request_id=request_id,
@@ -224,6 +545,29 @@ def _register_routes(app: FastAPI) -> None:
             )
             # Cache the normalized profile for the later /api/draft call.
             request.app.state.request_cache.set(request_id, output.normalized_profile)
+
+            # Sync matches to eligibility_matches table in Supabase so dashboard/history queries work directly
+            try:
+                eligible_slugs = {s.scheme_id for s in output.response.eligible_schemes}
+                eligible_uuids = {slug_to_uuid[s] for s in eligible_slugs if s in slug_to_uuid}
+                if eligible_uuids:
+                    supabase.table("eligibility_matches").delete().eq("user_id", user_id).not_.in_("scheme_id", list(eligible_uuids)).execute()
+                else:
+                    supabase.table("eligibility_matches").delete().eq("user_id", user_id).execute()
+                for match in output.response.eligible_schemes:
+                    scheme_uuid = slug_to_uuid.get(match.scheme_id)
+                    if scheme_uuid:
+                        supabase.table("eligibility_matches").upsert({
+                            "user_id": user_id,
+                            "scheme_id": scheme_uuid,
+                            "match_score": match.eligibility_match_score,
+                            "missing_documents": match.missing_documents,
+                            "priority_rank": match.priority_rank,
+                            "matched_at": "now()"
+                        }, on_conflict="user_id,scheme_id").execute()
+            except Exception as exc:
+                logger.warning("sync_eligibility_matches_failed", error=str(exc))
+
             logger.info(
                 "intake_processed",
                 outcome=output.response.processing_status.value,
@@ -233,6 +577,7 @@ def _register_routes(app: FastAPI) -> None:
         except Exception as exc:
             capture_exception(exc)
             logger.error("intake_failed", error=str(exc))
+
             # Return the standard error shape (200-body style contract error).
             return JSONResponse(
                 status_code=500,
@@ -319,6 +664,7 @@ def _register_routes(app: FastAPI) -> None:
     # ── Document Vault Endpoints (JWT Protected) ──
 
     @app.post("/api/documents/upload")
+    @limiter.limit("10/minute")
     async def upload_document(
         request: Request,
         doc_type: str = Form(...),
@@ -328,12 +674,18 @@ def _register_routes(app: FastAPI) -> None:
         user_id = auth.user_id
         supabase = auth.supabase
         try:
+            # Check document size limit (10MB max for images/PDFs)
+            file_bytes = await file.read()
+            if len(file_bytes) > 10 * 1024 * 1024:
+                return JSONResponse(
+                    status_code=413,
+                    content=_error_payload("File size exceeds 10MB limit.", ErrorCode.INVALID_INPUT)
+                )
+            # Proceed with OCR/upload logic as before...
             
             # Enforce owner-prefixed unique path structure {user_id}/{doc_type}/{unique_filename}
             unique_filename = f"{uuid.uuid4()}_{file.filename}"
             storage_path = f"{user_id}/{doc_type}/{unique_filename}"
-            
-            file_bytes = await file.read()
             
             # Upload to private citizen-documents bucket
             supabase.storage.from_("citizen-documents").upload(
@@ -349,15 +701,42 @@ def _register_routes(app: FastAPI) -> None:
             except Exception:
                 extracted_data, confidence = None, 0.0
                 
-            # Insert into database
-            db_res = supabase.table("documents").insert({
-                "user_id": user_id,
-                "doc_type": doc_type,
-                "storage_path": storage_path,
-                "verification_status": "pending",
-                "extracted_data": extracted_data,
-                "extraction_confidence": confidence
-            }).execute()
+            # Check if there is an existing document of this type to overwrite/clean up
+            existing_doc = None
+            try:
+                existing_res = supabase.table("documents").select("id, storage_path").eq("user_id", user_id).eq("doc_type", doc_type).execute()
+                if existing_res.data:
+                    existing_doc = existing_res.data[0]
+            except Exception as check_err:
+                logger.warning("existing_document_check_failed", error=str(check_err))
+
+            if existing_doc:
+                # 1. Clean up old file in storage
+                old_path = existing_doc.get("storage_path")
+                if old_path:
+                    try:
+                        supabase.storage.from_("citizen-documents").remove([old_path])
+                    except Exception as clean_err:
+                        logger.warning("old_file_cleanup_failed", error=str(clean_err))
+                
+                # 2. Update existing database record
+                db_res = supabase.table("documents").update({
+                    "storage_path": storage_path,
+                    "verification_status": "pending",
+                    "extracted_data": extracted_data,
+                    "extraction_confidence": confidence,
+                    "uploaded_at": "now()"
+                }).eq("id", existing_doc["id"]).execute()
+            else:
+                # 3. Insert new database record
+                db_res = supabase.table("documents").insert({
+                    "user_id": user_id,
+                    "doc_type": doc_type,
+                    "storage_path": storage_path,
+                    "verification_status": "pending",
+                    "extracted_data": extracted_data,
+                    "extraction_confidence": confidence
+                }).execute()
             
             doc_id = db_res.data[0]["id"]
             
@@ -382,7 +761,9 @@ def _register_routes(app: FastAPI) -> None:
             )
 
     @app.post("/api/documents/{doc_id}/confirm")
+    @limiter.limit("10/minute")
     async def confirm_document(
+        request: Request,
         doc_id: str,
         confirmed_data: dict,
         auth: AuthenticatedUser = Depends(get_current_user_client)
@@ -419,26 +800,7 @@ def _register_routes(app: FastAPI) -> None:
                     updated_fields["disability_status"] = confirmed_data["disability_status"]
                     
                 if updated_fields:
-                    supabase.table("citizen_profiles").update({"is_current": False}).eq("user_id", user_id).eq("is_current", True).execute()
-                    
-                    new_profile = {
-                        "user_id": user_id,
-                        "full_name": p["full_name"],
-                        "age": p["age"],
-                        "gender": p["gender"],
-                        "state": p["state"],
-                        "district": p["district"],
-                        "annual_income": updated_fields.get("annual_income", float(p["annual_income"])),
-                        "occupation": p["occupation"],
-                        "social_category": updated_fields.get("social_category", p["social_category"]),
-                        "disability_status": updated_fields.get("disability_status", p["disability_status"]),
-                        "family_size": p["family_size"],
-                        "has_bpl_card": p["has_bpl_card"],
-                        "land_owned_acres": float(p["land_owned_acres"]),
-                        "education_level": p["education_level"],
-                        "is_current": True
-                    }
-                    supabase.table("citizen_profiles").insert(new_profile).execute()
+                    supabase.table("citizen_profiles").update(updated_fields).eq("user_id", user_id).eq("is_current", True).execute()
                     
             return {"status": "success", "message": "Document confirmed and profile updated."}
         except HTTPException:
@@ -517,21 +879,21 @@ def _register_routes(app: FastAPI) -> None:
                 "ration_card": "ration_card" in db_docs
             }
             
-            # Build Pydantic profile representation
+            # Build Pydantic profile representation safely
             profile = CitizenProfile(
-                full_name=p["full_name"],
-                age=p["age"],
-                gender=Gender(p["gender"]),
-                state=p["state"],
-                district=p["district"],
-                annual_income=float(p["annual_income"]),
-                occupation=Occupation(p["occupation"]),
-                social_category=SocialCategory(p["social_category"]),
-                disability_status=DisabilityStatus(p["disability_status"]),
-                family_size=p["family_size"],
-                has_bpl_card=p["has_bpl_card"],
-                land_owned_acres=float(p["land_owned_acres"]),
-                education_level=EducationLevel(p["education_level"]),
+                full_name=p.get("full_name") or "Citizen",
+                age=p.get("age") if p.get("age") is not None else 0,
+                gender=Gender(p.get("gender")) if p.get("gender") else Gender.OTHER,
+                state=p.get("state") or "",
+                district=p.get("district") or "",
+                annual_income=float(p.get("annual_income")) if p.get("annual_income") not in (None, "") else 0.0,
+                occupation=Occupation(p.get("occupation")) if p.get("occupation") else Occupation.OTHER,
+                social_category=SocialCategory(p.get("social_category")) if p.get("social_category") else SocialCategory.GENERAL,
+                disability_status=DisabilityStatus(p.get("disability_status")) if p.get("disability_status") else DisabilityStatus.NONE,
+                family_size=p.get("family_size") if p.get("family_size") is not None else 1,
+                has_bpl_card=bool(p.get("has_bpl_card")) if p.get("has_bpl_card") is not None else False,
+                land_owned_acres=float(p.get("land_owned_acres")) if p.get("land_owned_acres") not in (None, "") else 0.0,
+                education_level=EducationLevel(p.get("education_level")) if p.get("education_level") else EducationLevel.NONE,
                 gov_id_available=gov_ids
             )
             
@@ -642,19 +1004,19 @@ def _register_routes(app: FastAPI) -> None:
                 }
                 
                 profile = CitizenProfile(
-                    full_name=p["full_name"],
-                    age=p["age"],
-                    gender=Gender(p["gender"]),
-                    state=p["state"],
-                    district=p["district"],
-                    annual_income=float(p["annual_income"]),
-                    occupation=Occupation(p["occupation"]),
-                    social_category=SocialCategory(p["social_category"]),
-                    disability_status=DisabilityStatus(p["disability_status"]),
-                    family_size=p["family_size"],
-                    has_bpl_card=p["has_bpl_card"],
-                    land_owned_acres=float(p["land_owned_acres"]),
-                    education_level=EducationLevel(p["education_level"]),
+                    full_name=p.get("full_name") or "Citizen",
+                    age=p.get("age") if p.get("age") is not None else 0,
+                    gender=Gender(p.get("gender")) if p.get("gender") else Gender.OTHER,
+                    state=p.get("state") or "",
+                    district=p.get("district") or "",
+                    annual_income=float(p.get("annual_income")) if p.get("annual_income") not in (None, "") else 0.0,
+                    occupation=Occupation(p.get("occupation")) if p.get("occupation") else Occupation.OTHER,
+                    social_category=SocialCategory(p.get("social_category")) if p.get("social_category") else SocialCategory.GENERAL,
+                    disability_status=DisabilityStatus(p.get("disability_status")) if p.get("disability_status") else DisabilityStatus.NONE,
+                    family_size=p.get("family_size") if p.get("family_size") is not None else 1,
+                    has_bpl_card=bool(p.get("has_bpl_card")) if p.get("has_bpl_card") is not None else False,
+                    land_owned_acres=float(p.get("land_owned_acres")) if p.get("land_owned_acres") not in (None, "") else 0.0,
+                    education_level=EducationLevel(p.get("education_level")) if p.get("education_level") else EducationLevel.NONE,
                     gov_id_available=gov_ids
                 )
                 
@@ -795,35 +1157,82 @@ def _register_routes(app: FastAPI) -> None:
     # ── Chat Q&A Endpoint (Public) ──
 
     @app.post("/api/chat", response_model=ChatResponse)
+    @limiter.limit("20/minute")
     async def chat(request: Request, body: ChatRequest) -> ChatResponse:
         try:
-            schemes: tuple[Scheme, ...] = request.app.state.schemes
-            llm: GeminiClient = request.app.state.llm
+            # Defensive Guardrails: check for prompt injection & system override jailbreaks
+            from .core.guardrails import SanitizerEngine
+            if SanitizerEngine.check_prompt_injection(body.message):
+                logger.warning("prompt_injection_blocked", path=request.url.path, query=body.message[:100])
+                return ChatResponse(
+                    reply="⚠️ Security Alert: Your query contains disallowed instructions or system override patterns. Please ask a direct question about government welfare schemes.",
+                    sources=[]
+                )
+            clean_msg = SanitizerEngine.sanitize_string(body.message)
+            clean_history = SanitizerEngine.trim_and_sanitize_history(body.history, max_turns=8)
 
-            # Find schemes relevant to the question
+            schemes: tuple[Scheme, ...] = request.app.state.schemes
+            llm: GroqClient = request.app.state.llm
+
+            # ── Enhanced scheme matching with synonym expansion ──────────
             import re as _re
-            q = body.message.lower()
+            q = clean_msg.lower()
             q_clean = _re.sub(r"[^a-z0-9\s-]", "", q)
+            words = [w for w in q_clean.split() if len(w) > 2]
+
+            # Synonym/intent expansion map for common welfare terms
+            SYNONYMS: dict[str, list[str]] = {
+                "farmer": ["agriculture", "kisan", "farming", "crop", "land"],
+                "agriculture": ["farmer", "kisan", "farming", "crop"],
+                "health": ["medical", "hospital", "doctor", "treatment", "insurance", "ayushman"],
+                "education": ["school", "college", "scholarship", "student", "study"],
+                "scholarship": ["education", "student", "merit", "fee"],
+                "women": ["woman", "female", "mother", "maternity", "girl", "lady"],
+                "child": ["children", "kid", "infant", "baby", "minor"],
+                "pension": ["old", "senior", "elderly", "retirement", "aged"],
+                "housing": ["house", "home", "shelter", "awas", "dwelling"],
+                "disability": ["disabled", "handicap", "divyang", "pwds"],
+                "income": ["salary", "earning", "wage", "poverty", "bpl"],
+                "loan": ["credit", "finance", "mudra", "bank", "lending"],
+                "skill": ["training", "employment", "job", "vocational"],
+                "food": ["ration", "nutrition", "meal", "hunger"],
+                "insurance": ["coverage", "premium", "claim", "policy"],
+                "marriage": ["wedding", "shaadi", "bride", "dowry"],
+            }
+
+            expanded_words = set(words)
+            for w in words:
+                if w in SYNONYMS:
+                    expanded_words.update(SYNONYMS[w])
+                for key, syns in SYNONYMS.items():
+                    if w in syns:
+                        expanded_words.add(key)
+                        expanded_words.update(syns)
 
             def _score_scheme(s: Scheme) -> int:
                 name = s.scheme_name.lower()
                 cat = s.scheme_category.lower()
                 summary = s.benefit_summary.lower()
+                combined = f"{name} {cat} {summary}"
                 score = 0
-                # Exact phrase match in name
                 if q_clean in name:
                     score += 100
-                # All words match in name
-                words = [w for w in q_clean.split() if len(w) > 2]
-                name_matches = sum(1 for w in words if w in name)
-                summary_matches = sum(1 for w in words if w in summary)
-                cat_matches = sum(1 for w in words if w in cat)
-                score += name_matches * 20 + summary_matches * 5 + cat_matches * 10
+                for w in expanded_words:
+                    if w in name:
+                        score += 20
+                    if w in cat:
+                        score += 10
+                    if w in summary:
+                        score += 5
                 return score
 
-            scored = [(s, _score_scheme(s)) for s in schemes if _score_scheme(s) > 0]
+            scored = []
+            for s in schemes:
+                sc = _score_scheme(s)
+                if sc > 0:
+                    scored.append((s, sc))
             scored.sort(key=lambda x: -x[1])
-            matched = [s for s, _ in scored[:5]]
+            matched = [s for s, _ in scored[:8]]
 
             # Build context from matched schemes
             context = ""
@@ -831,30 +1240,77 @@ def _register_routes(app: FastAPI) -> None:
             if matched:
                 lines = []
                 for s in matched:
-                    lines.append(f"- {s.scheme_name} ({s.scheme_category}): {s.benefit_summary}")
+                    parts = [f"- **{s.scheme_name}** (Category: {s.scheme_category})"]
+                    parts.append(f"  Benefit: {s.benefit_summary}")
+                    if s.benefit_value_estimate:
+                        parts.append(f"  Estimated value: {s.benefit_value_estimate}")
+                    if s.required_documents:
+                        parts.append(f"  Required documents: {', '.join(s.required_documents)}")
+                    if s.application_url:
+                        parts.append(f"  Apply at: {s.application_url}")
+                    if hasattr(s, 'eligibility_rules') and s.eligibility_rules:
+                        rules = s.eligibility_rules
+                        rule_parts = []
+                        if rules.min_age is not None and rules.min_age > 0:
+                            rule_parts.append(f"Min age: {rules.min_age}")
+                        if rules.max_age is not None and rules.max_age < 120:
+                            rule_parts.append(f"Max age: {rules.max_age}")
+                        if rules.max_income is not None and 0 < rules.max_income < 100000000:
+                            rule_parts.append(f"Max income: ₹{int(rules.max_income):,}")
+                        if rules.gender_restriction and str(rules.gender_restriction) != "any":
+                            rule_parts.append(f"Gender: {rules.gender_restriction}")
+                        if rule_parts:
+                            parts.append(f"  Eligibility: {'; '.join(rule_parts)}")
+                    lines.append("\n".join(parts))
                     sources.append(s.scheme_name)
-                context = "\n".join(lines)
+                context = "\n\n".join(lines)
 
-            prompt = f"""You are YojanaSaathi, a helpful assistant for Indian government welfare schemes.
-Answer the user's question using ONLY the scheme information below. If the information
-isn't in the provided schemes, say you don't have that information yet.
+            # Build conversation history for LLM context
+            history_text = ""
+            if clean_history:
+                h_lines = []
+                for h in clean_history[-6:]:
+                    role = h.get("role", "user")
+                    content = h.get("content", "")
+                    if content:
+                        h_lines.append(f"{'User' if role == 'user' else 'Assistant'}: {content}")
+                if h_lines:
+                    history_text = "\n".join(h_lines)
 
-Available schemes:
-{context or "No specific schemes matched — answer generally if possible."}
+            # ── Build proper system + user messages for the LLM ──────────
+            system_prompt = """You are YojanaSaathi AI — India's most knowledgeable welfare scheme assistant. You are confident, direct, and never hesitate.
 
-User question: {body.message}
+RULES:
+1. Answer IMMEDIATELY and DIRECTLY. Never say "I think" or "I believe" — state facts.
+2. Use the provided scheme data as your primary source. If data is available, cite specific scheme names, amounts, eligibility, and application steps.
+3. If no scheme data matches, give the best general guidance about Indian welfare schemes. Never say "I don't have information" — instead redirect helpfully.
+4. Format responses with **bold** scheme names, bullet points for requirements, and clear step-by-step instructions.
+5. Keep answers concise but complete. No filler phrases. Every sentence must add value.
+6. If the user asks about eligibility, check the scheme rules and give a clear YES/NO verdict.
+7. Always end with a clear next step the user can take.
+8. Use ₹ for currency amounts. Use Indian number formatting (lakhs/crores).
+9. If the user greets you or asks a general question, respond warmly but keep it brief and steer toward helping them find schemes."""
 
-Give a concise, helpful answer. If relevant schemes were found, mention them by name
-and explain their benefits, eligibility, or how to apply based on the data above."""
+            user_prompt_parts = []
+            if history_text:
+                user_prompt_parts.append(f"Previous conversation:\n{history_text}\n")
+            if context:
+                user_prompt_parts.append(f"Relevant scheme data:\n{context}\n")
+            else:
+                user_prompt_parts.append("No specific schemes matched this query. Answer from general knowledge about Indian welfare schemes.\n")
+            user_prompt_parts.append(f"User's question: {clean_msg}")
 
-            reply, _used_llm = await llm.polish(prompt, fallback="")
-            
+            full_user_prompt = "\n".join(user_prompt_parts)
+
+            # Use enhanced LLM call with system message
+            reply, _used_llm = await llm.generate_chat(system_prompt, full_user_prompt, fallback="")
+
             if not reply:
                 # Deterministic fallback: build from real scheme data
                 if matched:
-                    lines = [f"I found some relevant schemes for you:"]
-                    for s in matched:
-                        cat = s.scheme_category.replace("SchemeCategory.", "").replace("_", " ").title() if s.scheme_category else ""
+                    lines = ["Here are the most relevant schemes for your query:"]
+                    for s in matched[:5]:
+                        cat = str(s.scheme_category).replace("SchemeCategory.", "").replace("_", " ").title() if s.scheme_category else ""
                         lines.append(f"\n**{s.scheme_name}** ({cat})")
                         lines.append(f"  {s.benefit_summary}")
                         lines.append(f"  Benefit estimate: {s.benefit_value_estimate}")
@@ -883,6 +1339,22 @@ and explain their benefits, eligibility, or how to apply based on the data above
 
     @app.get("/api/health", response_model=HealthResponse)
     async def health(request: Request) -> HealthResponse:
+        # Ping primary Supabase to prevent project from pausing due to inactivity
+        try:
+            supabase = get_service_role_client()
+            if supabase:
+                supabase.table("schemes").select("id").limit(1).execute()
+        except Exception as e:
+            logger.warning("Primary Supabase keep-alive ping failed in health check", error=str(e))
+            
+        # Ping Interview Ace Supabase project to prevent it from pausing too
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=5) as client:
+                await client.get("https://hlnktgwunsoeobtbbfvz.supabase.co/auth/v1/health")
+        except Exception as e:
+            logger.warning("Interview Ace Supabase keep-alive ping failed", error=str(e))
+            
         return HealthResponse(status="ok", agents_online=list(AGENTS_ONLINE))
 
 

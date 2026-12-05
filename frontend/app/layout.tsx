@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
-import { SplashProvider } from "@/components/ui/splash-provider";
+import { AccessibilityProvider } from "@/contexts/AccessibilityContext";
+import { LenisProvider } from "@/components/ui/lenis-provider";
 import { PageTransition } from "@/components/ui/page-transition";
-import { CustomCursor } from "@/components/ui/custom-cursor";
-import { ChatFloatingButton } from "@/components/ui/chat-floating-button";
 import { AuthProvider } from "@/contexts/AuthContext";
 import "./globals.css";
 
@@ -27,11 +26,17 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "YojanaSaathi — Find every government scheme you qualify for",
+  title: "YojanaSaathi — Find every welfare scheme you qualify for",
   description:
-    "Tell us about yourself once. We'll match you to every central and state welfare scheme you're eligible for — no bureaucracy, no missed deadlines.",
+    "Independent open-source platform to match Indian citizens with 4,700+ central and state welfare schemes using transparent, deterministic eligibility rules.",
   icons: {
-    icon: "/icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/icon.png",
   },
 };
 
@@ -44,14 +49,17 @@ export default function RootLayout({
       className={`${fraunces.variable} ${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen bg-warm-paper font-body text-ink-navy antialiased">
-        <SplashProvider>
+      <body
+        suppressHydrationWarning
+        className="min-h-screen bg-warm-paper font-body text-ink-navy antialiased"
+      >
+        <AccessibilityProvider>
           <AuthProvider>
-            <PageTransition>{children}</PageTransition>
-            <CustomCursor />
-            <ChatFloatingButton />
+            <LenisProvider>
+              <PageTransition>{children}</PageTransition>
+            </LenisProvider>
           </AuthProvider>
-        </SplashProvider>
+        </AccessibilityProvider>
       </body>
     </html>
   );

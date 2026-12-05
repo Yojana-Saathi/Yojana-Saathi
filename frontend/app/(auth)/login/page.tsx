@@ -17,9 +17,23 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setBusy(true);
-    const result = await signIn(email, password);
+    const redirectPath =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("redirect") || "/dashboard"
+        : "/dashboard";
+    const result = await signIn(email, password, redirectPath);
     setBusy(false);
-    if (result.error) setError(result.error);
+    if (result.error) {
+      if (
+        result.error.toLowerCase().includes("invalid login credentials") ||
+        result.error.toLowerCase().includes("invalid_grant") ||
+        result.error.toLowerCase().includes("email not confirmed")
+      ) {
+        setError("Invalid credentials or email not verified.");
+      } else {
+        setError(result.error);
+      }
+    }
   }
 
   return (
@@ -27,9 +41,10 @@ export default function LoginPage() {
       <main className="flex flex-1">
         <div className="flex w-full flex-col lg:flex-row">
           {/* Brand panel */}
-          <div className="relative hidden flex-1 items-center justify-center overflow-hidden bg-gradient-to-br from-[#0B1E3D] via-[#0F2645] to-[#142E4D] lg:flex">
-            <div className="pointer-events-none absolute -right-20 -top-20 h-[500px] w-[500px] rounded-full bg-signal-orange/10 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-20 -left-20 h-[400px] w-[400px] rounded-full bg-verified-teal/10 blur-3xl" />
+          <div className="relative hidden flex-1 items-center justify-center overflow-hidden bg-ink-navy lg:flex">
+            <div className="absolute inset-x-0 top-0 h-[3px] tricolor-strip" aria-hidden="true" />
+            <div className="pointer-events-none absolute -right-20 -top-20 h-[500px] w-[500px] rounded-full bg-saffron/12 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-20 -left-20 h-[400px] w-[400px] rounded-full bg-india-green/12 blur-3xl" />
             <div className="relative px-12 text-center">
               <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm">
                 <img src="/assets/logo-bg.png" alt="YojanaSaathi" className="h-full w-full object-contain" loading="lazy" />
@@ -78,7 +93,9 @@ export default function LoginPage() {
                 />
 
                 {error && (
-                  <p className="text-sm text-red-500 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+                  <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                    {error}
+                  </div>
                 )}
 
                 <Button type="submit" className="w-full" disabled={busy}>
@@ -88,7 +105,7 @@ export default function LoginPage() {
 
               <p className="mt-8 text-center text-sm text-slate-blue">
                 Don&apos;t have an account?{" "}
-                <Link href="/register" className="font-semibold text-signal-orange transition-colors hover:text-signal-orange-600">Create one</Link>
+                <Link href="/register" className="font-semibold text-chakra-blue underline-offset-2 hover:underline">Create one</Link>
               </p>
             </div>
           </div>

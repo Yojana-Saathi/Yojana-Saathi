@@ -187,13 +187,15 @@ export default function NotificationsPage() {
             </div>
           ) : (
             <div className="nt-list mt-12 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-ink-navy/5">
-                <svg className="h-7 w-7 text-slate-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-                  <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 01-3.46 0" />
-                </svg>
-              </div>
-              <p className="mt-4 text-sm font-medium text-ink-navy">No notifications</p>
-              <p className="text-sm text-slate-blue-400">Nothing here for this filter yet.</p>
+              <img
+                src="/assets/mascot/mascot-sleep.png"
+                alt="Resting mascot"
+                width={96}
+                height={112}
+                className="mx-auto h-28 w-auto object-contain"
+              />
+              <p className="mt-4 text-base font-semibold text-ink-navy">No notifications yet</p>
+              <p className="mt-1 text-sm text-slate-blue">Nothing here for this filter right now.</p>
             </div>
           )}
         </div>

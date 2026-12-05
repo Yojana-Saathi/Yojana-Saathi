@@ -28,7 +28,7 @@ class ChatRequest(BaseModel):
 
 
 class GovIdAvailable(BaseModel):
-    """Exactly four booleans — no more, no fewer (enforced by extra='forbid')."""
+    """Boolean flags for each government ID the citizen has available."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -43,6 +43,7 @@ class CitizenProfile(BaseModel):
 
     All fields are required EXCEPT ``land_owned_acres`` (default 0) and
     ``disability_status`` (default "none").
+    All models forbid unknown fields per security requirements.
     """
 
     model_config = ConfigDict(extra="forbid")

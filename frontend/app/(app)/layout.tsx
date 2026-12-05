@@ -22,8 +22,8 @@ export default function AppLayout({
 
   if (loading || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-white to-warm-paper">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-ink-navy/10 border-t-signal-orange" />
+      <div className="flex min-h-screen items-center justify-center bg-warm-paper">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-ink-navy/15 border-t-chakra-blue" />
       </div>
     );
   }
@@ -31,8 +31,10 @@ export default function AppLayout({
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="flex-1">{children}</main>
-      <Footer />
+      <main id="main-content" className="flex-1 flex flex-col">
+        {children}
+      </main>
+      {pathname !== "/chat" && <Footer />}
       <ChatFloatingButton />
     </div>
   );
