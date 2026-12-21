@@ -8,18 +8,19 @@ import { useAccessibility } from "@/contexts/AccessibilityContext";
 import { fetchAllSchemes, type Scheme } from "@/lib/api";
 import { INDIA_STATES, STATE_BY_CODE } from "@/lib/india-states";
 import { SITE_STATS } from "@/lib/site-stats";
+import { YojanaBuffer } from "@/components/ui/yojana-buffer";
 
 const LazyIndiaMapSvg = dynamic(
   () => import("./india-map-svg").then((m) => m.IndiaMapSvg),
   {
     ssr: false,
     loading: () => (
-      <div
-        className="flex aspect-[10/11] w-full animate-pulse items-center justify-center rounded-2xl border border-ink-navy/10 bg-surface-muted/60"
-        aria-label="Loading India map"
-      >
-        <span className="text-sm font-medium text-slate-blue">Loading India map…</span>
-      </div>
+      <YojanaBuffer
+        variant="compact"
+        title="India Coverage Map"
+        message="Preparing 28 States & 8 UTs…"
+        className="aspect-[10/11] rounded-2xl border border-ink-navy/10"
+      />
     ),
   }
 );

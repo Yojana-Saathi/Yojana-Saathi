@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cleanSchemeTitle } from "@/lib/utils";
 import { fetchAllSchemes, sanitizeCurrency, type Scheme } from "@/lib/api";
 import { getCategoryInfo } from "@/lib/categories";
+import { YojanaBuffer } from "@/components/ui/yojana-buffer";
 
 export default function SchemeDetailPage() {
   const params = useParams();
@@ -44,16 +45,10 @@ export default function SchemeDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-        <div className="animate-pulse space-y-5">
-          <div className="h-4 w-40 rounded bg-surface-muted" />
-          <div className="h-40 rounded-2xl bg-surface-elevated border border-ink-navy/10" />
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="h-48 rounded-2xl bg-surface-elevated border border-ink-navy/10" />
-            <div className="h-48 rounded-2xl bg-surface-elevated border border-ink-navy/10" />
-          </div>
-        </div>
-      </div>
+      <YojanaBuffer
+        variant="fullscreen"
+        message="Fetching scheme eligibility rules & documents…"
+      />
     );
   }
 

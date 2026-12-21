@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { getUserMatches, refreshUserMatches, listDocuments, type EligibilityMatch, type UserDocument } from "@/lib/api";
 import { getCategoryInfo, normalizeCategoryKey } from "@/lib/categories";
+import { YojanaBuffer } from "@/components/ui/yojana-buffer";
 
 // ─── GSAP entrance ───────────────────────────────────────────────────────────
 const useGSAPAnimation = (pageRef: React.RefObject<HTMLDivElement | null>, deps: unknown[]) => {
@@ -164,14 +165,11 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col">
-        <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-white to-warm-paper">
-          <div className="flex flex-col items-center gap-4">
-            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-orange-100 border-t-orange-500" />
-            <p className="text-sm font-medium text-slate-500">Loading your dashboard…</p>
-          </div>
-        </main>
-      </div>
+      <YojanaBuffer
+        variant="fullscreen"
+        message="Loading your matched schemes & document status…"
+        className="min-h-screen"
+      />
     );
   }
 

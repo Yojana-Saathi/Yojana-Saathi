@@ -1,3 +1,5 @@
+import { findCannedAnswer } from "@/lib/chat-faq";
+
 const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 export const API_URL = rawApiUrl.replace(/\/api\/?$/, "").replace(/\/$/, "");
 
@@ -461,6 +463,14 @@ export async function sendChatMessage(
   message: string,
   history: ChatMessage[] = []
 ): Promise<ChatResponse> {
+  const canned = findCannedAnswer(message);
+  if (canned) {
+    return {
+      reply: canned.reply,
+      sources: [`YojanaSaathi Verified FAQ (${canned.id})`],
+    };
+  }
+
   const res = await fetch(`${API_URL}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

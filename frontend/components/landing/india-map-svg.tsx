@@ -9,6 +9,7 @@ import polylabel from "polylabel";
 import gsap from "gsap";
 import { cn } from "@/lib/utils";
 import { STATE_BY_TOPO_NAME, type StateMeta } from "@/lib/india-states";
+import { YojanaBuffer } from "@/components/ui/yojana-buffer";
 
 const VIEW_W = 600;
 const VIEW_H = 660;
@@ -349,12 +350,17 @@ export function IndiaMapSvg({
 
   if (!topology || computedStates.length === 0) {
     return (
-      <div
-        className="flex aspect-[10/11] w-full animate-pulse items-center justify-center rounded-2xl border border-ink-navy/10 bg-surface-muted/60"
-        aria-label="Loading India map"
-      >
-        <span className="text-sm font-medium text-slate-blue">Loading India map…</span>
-      </div>
+      <YojanaBuffer
+        variant="compact"
+        title={lang === "hi" ? "भारत कवरेज मानचित्र" : "India Coverage Map"}
+        message={
+          lang === "hi"
+            ? "28 राज्यों और 8 केंद्र शासित प्रदेशों की सीमाएँ लोड हो रही हैं…"
+            : "Loading 28 States & 8 UTs…"
+        }
+        lang={lang}
+        className="aspect-[10/11] rounded-2xl border border-ink-navy/10"
+      />
     );
   }
 
