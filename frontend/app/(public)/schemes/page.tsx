@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { cn, cleanSchemeTitle } from "@/lib/utils";
 import { fetchAllSchemes, sanitizeCurrency, type Scheme } from "@/lib/api";
 import { CATEGORY_LIST, getCategoryInfo, normalizeCategoryKey } from "@/lib/categories";
+import { YojanaBuffer } from "@/components/ui/yojana-buffer";
 
 const PAGE_SIZE = 20;
 
@@ -560,13 +561,10 @@ export default function SchemesPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 9 }).map((_, i) => (
-              <SchemeCardSkeleton key={i} />
-            ))}
-          </div>
-        </div>
+        <YojanaBuffer
+          variant="fullscreen"
+          message="Loading 4,700+ central & state welfare schemes…"
+        />
       }
     >
       <SchemesDirectoryContent />

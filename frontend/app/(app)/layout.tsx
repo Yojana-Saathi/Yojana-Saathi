@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChatFloatingButton } from "@/components/ui/chat-floating-button";
 import { Footer } from "@/components/ui/footer";
 import { Navbar } from "@/components/ui/navbar";
+import { YojanaBuffer } from "@/components/ui/yojana-buffer";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function AppLayout({
@@ -22,9 +23,11 @@ export default function AppLayout({
 
   if (loading || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-warm-paper">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-ink-navy/15 border-t-chakra-blue" />
-      </div>
+      <YojanaBuffer
+        variant="fullscreen"
+        message="Verifying your citizen session…"
+        className="min-h-screen"
+      />
     );
   }
 

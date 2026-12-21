@@ -193,3 +193,48 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(11, 30, 61, 0.18) transparent;
 }
+
+/* ── YojanaSaathi Civic Buffer Screen Animations ───────────────────────── */
+@keyframes ys-chakra-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ys-mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes ys-tricolor-flow {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.animate-ys-chakra {
+  animation: ys-chakra-spin 18s linear infinite;
+}
+
+.animate-ys-orbit {
+  animation: ys-chakra-spin 2.2s linear infinite;
+}
+
+.animate-ys-bob {
+  animation: ys-mascot-bob 2.6s ease-in-out infinite;
+}
+
+.animate-ys-tricolor {
+  animation: ys-tricolor-flow 1.8s ease-in-out infinite;
+}
