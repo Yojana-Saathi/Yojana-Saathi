@@ -169,6 +169,7 @@ export function ChatFloatingButton() {
             key="chat-panel"
             role="dialog"
             aria-label="AI Saathi assistant"
+            data-lenis-prevent
             initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 12 }}
@@ -243,7 +244,8 @@ export function ChatFloatingButton() {
             {/* Messages Area */}
             <div
               ref={scrollContainerRef}
-              className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-warm-paper p-3.5"
+              data-lenis-prevent
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-warm-paper p-3.5"
             >
               {messages.map((msg, idx) => (
                 <div
