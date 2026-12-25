@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cleanSchemeTitle } from "@/lib/utils";
 import { fetchAllSchemes, sanitizeCurrency, type Scheme } from "@/lib/api";
 import { getCategoryInfo } from "@/lib/categories";
+import { getCompleteSchemeDocuments } from "@/lib/documents";
 import { YojanaBuffer } from "@/components/ui/yojana-buffer";
 import { SchemeDetailSvg } from "@/components/ui/animated-topic-svgs";
 
@@ -30,12 +31,26 @@ export default function SchemeDetailPage() {
     let active = true;
     setLoading(true);
     fetchAllSchemes()
-      .then(({ schemes }) => {
+      .then(async ({ schemes }) => {
         if (!active) return;
-        const found = schemes.find((s) => s.scheme_id === schemeId) || null;
-        setScheme(found);
+        let list = schemes;
+        if (list.length === 0) {
+          const res = await fetch("/schemes.json");
+          if (res.ok) list = (await res.json()) as Scheme[];
+        }
+        const found = list.find((s) => s.scheme_id === schemeId) || null;
+        if (active) setScheme(found);
       })
-      .catch(() => {})
+      .catch(async () => {
+        try {
+          const res = await fetch("/schemes.json");
+          if (!res.ok || !active) return;
+          const list = (await res.json()) as Scheme[];
+          setScheme(list.find((s) => s.scheme_id === schemeId) || null);
+        } catch {
+          // ignore
+        }
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -82,9 +97,7 @@ export default function SchemeDetailPage() {
   const title = cleanSchemeTitle(scheme.scheme_name);
   const benefitSummary = sanitizeCurrency(scheme.benefit_summary);
   const benefitValue = sanitizeCurrency(scheme.benefit_value_estimate);
-  const docs = scheme.required_documents?.length
-    ? scheme.required_documents
-    : ["Aadhaar Card", "Bank Passbook", "Residence / Income Certificate"];
+  const docs = getCompleteSchemeDocuments(scheme);
 
   return (
     <div className="min-h-screen bg-warm-paper py-8 pb-24 sm:py-12 sm:pb-16">
@@ -171,17 +184,22 @@ export default function SchemeDetailPage() {
           </div>
 
           <div className="rounded-2xl border border-ink-navy/12 bg-surface-elevated p-6">
-            <h2 className="font-display text-xl font-semibold text-ink-navy">
-              Typical documents required
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-semibold text-ink-navy">
+                Documents required
+              </h2>
+              <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-xs font-semibold text-ink-navy tabular-nums">
+                {docs.length} {docs.length === 1 ? "doc" : "docs"}
+              </span>
+            </div>
             <ul className="mt-4 space-y-2.5">
               {docs.map((doc) => (
                 <li
-                  key={doc}
-                  className="flex items-center gap-2.5 rounded-lg border border-ink-navy/8 bg-warm-paper px-3.5 py-2.5 text-sm text-ink-navy"
+                  key={doc.id}
+                  className="flex items-start gap-2.5 rounded-lg border border-ink-navy/8 bg-warm-paper px-3.5 py-2.5 text-sm text-ink-navy"
                 >
                   <svg
-                    className="h-4 w-4 shrink-0 text-india-green"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-india-green"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -190,7 +208,17 @@ export default function SchemeDetailPage() {
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
-                  <span>{doc}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-ink-navy">{doc.label}</span>
+                      {doc.source === "rule" && (
+                        <span className="rounded-full bg-slate-blue-50 px-2 py-0.5 text-[10px] font-semibold text-chakra-blue">
+                          By rule
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-blue">{doc.hint}</p>
+                  </div>
                 </li>
               ))}
             </ul>
