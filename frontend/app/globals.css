@@ -238,3 +238,73 @@
 .animate-ys-tricolor {
   animation: ys-tricolor-flow 1.8s ease-in-out infinite;
 }
+
+/* ── Topic-Specific Animated SVG Keyframes ──────────────────────────────── */
+@keyframes ys-float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes ys-pulse-ring {
+  0%, 100% { transform: scale(1); opacity: 0.65; }
+  50% { transform: scale(1.16); opacity: 0.15; }
+}
+
+@keyframes ys-scan-y {
+  0%, 100% { transform: translateY(0px); opacity: 0.85; }
+  50% { transform: translateY(24px); opacity: 0.45; }
+}
+
+@keyframes ys-spin-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes ys-dash-flow {
+  to { stroke-dashoffset: -28; }
+}
+
+@keyframes ys-bell-swing {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(10deg); }
+  40% { transform: rotate(-8deg); }
+  60% { transform: rotate(5deg); }
+  80% { transform: rotate(-3deg); }
+}
+
+.animate-ys-float {
+  animation: ys-float-slow 3.2s ease-in-out infinite;
+}
+
+.animate-ys-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ys-pulse-ring 2.4s ease-in-out infinite;
+}
+
+.animate-ys-scan-y {
+  animation: ys-scan-y 2.6s ease-in-out infinite;
+}
+
+.animate-ys-spin-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ys-chakra-spin 12s linear infinite;
+}
+
+.animate-ys-spin-rev {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ys-spin-reverse 9s linear infinite;
+}
+
+.animate-ys-dash {
+  stroke-dasharray: 6 8;
+  animation: ys-dash-flow 1.8s linear infinite;
+}
+
+.animate-ys-bell {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: ys-bell-swing 3.4s ease-in-out infinite;
+}
