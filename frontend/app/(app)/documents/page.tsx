@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { listDocuments, uploadDocument, confirmDocument, type UserDocument } from "@/lib/api";
+import { DocumentsOcrSvg } from "@/components/ui/animated-topic-svgs";
 
 // ─── All document types matching Backend/models/enums.py GOV_ID_KEYS ──────────
 const DOCUMENT_TYPES = [
@@ -271,13 +272,18 @@ export default function DocumentsPage() {
         <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
 
           {/* ── Header ── */}
-          <div className="dc-hero">
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy sm:text-3xl">
-              Document Vault
-            </h1>
-            <p className="mt-1 text-sm text-slate-blue">
-              Upload once. We&apos;ll use these to verify eligibility and pre-fill your applications.
-            </p>
+          <div className="dc-hero flex items-center gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-ink-navy/10 bg-white shadow-xs">
+              <DocumentsOcrSvg className="h-12 w-12" />
+            </div>
+            <div>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy sm:text-3xl">
+                Document Vault
+              </h1>
+              <p className="mt-1 text-sm text-slate-blue">
+                Upload once. We&apos;ll use these to verify eligibility and pre-fill your applications.
+              </p>
+            </div>
           </div>
 
           {/* ── Stats bar ── */}

@@ -8,6 +8,7 @@ import { cn, cleanSchemeTitle } from "@/lib/utils";
 import { fetchAllSchemes, sanitizeCurrency, type Scheme } from "@/lib/api";
 import { CATEGORY_LIST, getCategoryInfo, normalizeCategoryKey } from "@/lib/categories";
 import { YojanaBuffer } from "@/components/ui/yojana-buffer";
+import { SchemesDirectorySvg } from "@/components/ui/animated-topic-svgs";
 
 const PAGE_SIZE = 20;
 
@@ -193,6 +194,7 @@ function SchemesDirectoryContent() {
       <div className="border-b border-ink-navy/10 bg-surface-elevated">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
+            <SchemesDirectorySvg className="mx-auto mb-3 h-16 w-16" />
             <h1 className="font-display text-3xl font-semibold tracking-tight text-ink-navy sm:text-4xl lg:text-5xl">
               Browse Welfare Schemes
             </h1>

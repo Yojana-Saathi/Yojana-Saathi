@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import Link from "next/link";
+import { LoginPortalSvg } from "@/components/ui/animated-topic-svgs";
 
 export default function LoginPage() {
   const { signIn } = useAuth();
@@ -46,8 +47,8 @@ export default function LoginPage() {
             <div className="pointer-events-none absolute -right-20 -top-20 h-[500px] w-[500px] rounded-full bg-saffron/12 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-20 -left-20 h-[400px] w-[400px] rounded-full bg-india-green/12 blur-3xl" />
             <div className="relative px-12 text-center">
-              <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm">
-                <img src="/assets/logo-bg.png" alt="YojanaSaathi" className="h-full w-full object-contain" loading="lazy" />
+              <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-3xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm">
+                <LoginPortalSvg className="h-16 w-16" />
               </div>
               <h2 className="mt-6 font-display text-3xl font-semibold text-white">YojanaSaathi</h2>
               <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/60">

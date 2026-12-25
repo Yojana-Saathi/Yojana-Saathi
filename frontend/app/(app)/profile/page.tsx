@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/lib/supabase";
+import { ProfileCompassSvg } from "@/components/ui/animated-topic-svgs";
 
 const tabs = ["Personal", "Location", "Economic", "Account"];
 
@@ -165,24 +166,27 @@ export default function ProfilePage() {
       <main className="flex-1 bg-gradient-to-b from-white to-warm-paper">
         <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
           {/* Header */}
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-signal-orange/20 to-signal-orange/5 ring-2 ring-signal-orange/20">
-              <span className="text-2xl font-bold text-signal-orange">{initials}</span>
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
+              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-signal-orange/20 to-signal-orange/5 ring-2 ring-signal-orange/20">
+                <span className="text-2xl font-bold text-signal-orange">{initials}</span>
+              </div>
+              <div className="text-center sm:text-left">
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy">
+                  {displayName || "Your Profile"}
+                </h1>
+                <p className="mt-0.5 text-sm text-slate-blue">{email}</p>
+                {memberSince && (
+                  <p className="mt-1 text-xs text-slate-blue-400">Member since {memberSince}</p>
+                )}
+                {!form.full_name && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-caution-amber/10 px-3 py-1 text-xs font-medium text-caution-amber">
+                    ⚠ Complete your profile to get scheme matches
+                  </p>
+                )}
+              </div>
             </div>
-            <div className="text-center sm:text-left">
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy">
-                {displayName || "Your Profile"}
-              </h1>
-              <p className="mt-0.5 text-sm text-slate-blue">{email}</p>
-              {memberSince && (
-                <p className="mt-1 text-xs text-slate-blue-400">Member since {memberSince}</p>
-              )}
-              {!form.full_name && (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-caution-amber/10 px-3 py-1 text-xs font-medium text-caution-amber">
-                  ⚠ Complete your profile to get scheme matches
-                </p>
-              )}
-            </div>
+            <ProfileCompassSvg className="hidden sm:block h-16 w-16 shrink-0" />
           </div>
 
           {/* Tabs */}

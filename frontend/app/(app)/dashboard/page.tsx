@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getUserMatches, refreshUserMatches, listDocuments, type EligibilityMatch, type UserDocument } from "@/lib/api";
 import { getCategoryInfo, normalizeCategoryKey } from "@/lib/categories";
 import { YojanaBuffer } from "@/components/ui/yojana-buffer";
+import { DashboardRadarSvg } from "@/components/ui/animated-topic-svgs";
 
 // ─── GSAP entrance ───────────────────────────────────────────────────────────
 const useGSAPAnimation = (pageRef: React.RefObject<HTMLDivElement | null>, deps: unknown[]) => {
@@ -213,16 +214,20 @@ export default function DashboardPage() {
           <div className="pointer-events-none absolute -left-10 bottom-0 h-48 w-48 rounded-full bg-teal-400/10 blur-3xl" />
 
           <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-3 mb-1">
-                <p className="text-sm font-medium text-orange-300">Welcome back 👋</p>
+            <div className="flex items-center gap-4">
+              <div className="hidden sm:flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-xs">
+                <DashboardRadarSvg className="h-12 w-12" />
+              </div>
+              <div>
+                <div className="flex items-center gap-3 mb-1">
+                  <p className="text-sm font-medium text-orange-300">Welcome back 👋</p>
                 {lastRefreshed && (
                   <span className="text-[11px] font-semibold text-slate-300/80 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10">
                     Updated {formatTimeAgo(lastRefreshed)}
                   </span>
                 )}
               </div>
-              <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
                 Hi, {firstName}!
               </h1>
               <p className="mt-2 text-sm text-slate-300 max-w-md leading-relaxed">
@@ -230,6 +235,7 @@ export default function DashboardPage() {
                   ? `You match ${totalMatches} government scheme${totalMatches !== 1 ? "s" : ""}. ${readyCount > 0 ? `${readyCount} ${readyCount === 1 ? "is" : "are"} ready to apply right now.` : "Upload missing documents to unlock applications."}`
                   : "Complete your profile to discover schemes you qualify for."}
               </p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
               <button

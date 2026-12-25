@@ -8,6 +8,7 @@ import { submitIntake } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { createBrowserClient } from "@supabase/ssr";
 import { getCategoryInfo } from "@/lib/categories";
+import { AgentPipelineSvg } from "@/components/ui/animated-topic-svgs";
 
 interface CitizenProfileForm {
   full_name: string;
@@ -307,8 +308,11 @@ export default function TestAgentsPage() {
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold uppercase tracking-wider text-orange-300 mb-4 backdrop-blur-md">
-                <span>⚡ Live Multi-Agent Diagnostic Lab</span>
+              <div className="mb-4 flex items-center gap-3">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold uppercase tracking-wider text-orange-300 backdrop-blur-md">
+                  <span>⚡ Live Multi-Agent Diagnostic Lab</span>
+                </div>
+                <AgentPipelineSvg className="hidden sm:block h-10 w-16" />
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight font-display">
                 Simulate & Inspect YojanaSaathi AI Agents

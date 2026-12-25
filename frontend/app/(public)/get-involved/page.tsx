@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { Button } from "@/components/ui/button";
+import { GetInvolvedSvg } from "@/components/ui/animated-topic-svgs";
 
 export default function GetInvolvedPage() {
   const pageRef = useRef<HTMLDivElement>(null);
@@ -24,10 +25,8 @@ export default function GetInvolvedPage() {
       <main className="flex-1 bg-gradient-to-b from-white to-warm-paper">
         <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="gi-hero text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-signal-orange/20 to-signal-orange/5 ring-1 ring-signal-orange/20">
-              <svg className="h-7 w-7 text-signal-orange" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-              </svg>
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-warm-paper ring-1 ring-ink-navy/10">
+              <GetInvolvedSvg className="h-14 w-14" />
             </div>
             <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-navy sm:text-4xl">Get involved</h1>
             <p className="mt-2 text-base text-slate-blue">YojanaSaathi is community-built. Here&apos;s how you can help.</p>

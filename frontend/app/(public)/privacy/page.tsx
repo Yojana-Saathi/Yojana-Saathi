@@ -1,13 +1,22 @@
 
+import { PrivacyVaultSvg } from "@/components/ui/animated-topic-svgs";
+
 export default function PrivacyPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <main className="flex-1">
         <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink-navy sm:text-4xl">
-            Privacy Policy
-          </h1>
-          <p className="mt-2 text-sm text-slate-blue-400">Last updated: July 2026</p>
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-ink-navy/10 bg-surface-elevated">
+              <PrivacyVaultSvg className="h-14 w-14" />
+            </div>
+            <div>
+              <h1 className="font-display text-3xl font-semibold tracking-tight text-ink-navy sm:text-4xl">
+                Privacy Policy
+              </h1>
+              <p className="mt-1 text-sm text-slate-blue-400">Last updated: July 2026</p>
+            </div>
+          </div>
 
           <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-blue sm:text-base">
             <section>

@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CitizenProfile } from "@/lib/api";
+import { RegisterCitizenSvg } from "@/components/ui/animated-topic-svgs";
 
 const steps = ["Account", "Demographics", "Economic", "Review"];
 
@@ -125,12 +126,14 @@ export default function RegisterPage() {
     <div ref={pageRef} className="flex min-h-screen flex-col">
       <main className="flex flex-1 items-center justify-center bg-gradient-to-b from-white to-warm-paper px-4 py-12">
         <div className="w-full max-w-lg">
-          <div className="rg-hero text-center sm:text-left">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-ink-navy/10 sm:mx-0">
-              <img src="/assets/logo-bg.png" alt="YojanaSaathi" className="h-full w-full object-contain" loading="lazy" />
+          <div className="rg-hero text-center sm:text-left flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="mx-auto sm:mx-0 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-surface-elevated shadow-xs ring-1 ring-ink-navy/10">
+              <RegisterCitizenSvg className="h-14 w-14" />
             </div>
-            <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight text-ink-navy">Create your account</h1>
-            <p className="mt-1 text-sm text-slate-blue">Fill in your details once. We match you against every scheme.</p>
+            <div>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy">Create your account</h1>
+              <p className="mt-1 text-sm text-slate-blue">Fill in your details once. We match you against every scheme.</p>
+            </div>
           </div>
 
           {/* Progress bar */}

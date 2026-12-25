@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { API_URL } from "@/lib/api";
+import { SettingsGearsSvg } from "@/components/ui/animated-topic-svgs";
 
 const tabs = ["Notifications", "Appearance", "Privacy", "Account"];
 
@@ -268,11 +269,8 @@ export default function SettingsPage() {
       <main className="flex-1 bg-gradient-to-b from-white to-warm-paper">
         <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
           <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-ink-navy/5">
-              <svg className="h-6 w-6 text-ink-navy" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.32 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />
-              </svg>
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-ink-navy/10 bg-white shadow-xs">
+              <SettingsGearsSvg className="h-12 w-12" />
             </div>
             <div>
               <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy">Settings</h1>

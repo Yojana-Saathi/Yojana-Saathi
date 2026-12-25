@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { Button } from "@/components/ui/button";
 import { SITE_STATS } from "@/lib/site-stats";
+import { AboutCivicSvg } from "@/components/ui/animated-topic-svgs";
 
 gsap.registerPlugin(useGSAP);
 
@@ -49,33 +50,39 @@ export default function AboutPage() {
       {/* Editorial Civic Hero */}
       <section className="border-b border-ink-navy/10 bg-surface-elevated">
         <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <div className="max-w-3xl space-y-5">
-            <div className="ab-in inline-flex items-center gap-2 rounded-full border border-india-green/25 bg-verified-teal-50 px-3 py-1 text-xs font-semibold text-india-green-text">
-              <span className="h-1.5 w-1.5 rounded-full bg-india-green" aria-hidden="true" />
-              Open Source · MIT License · Independent Civic Tech
+          <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-2xl space-y-5">
+              <div className="ab-in inline-flex items-center gap-2 rounded-full border border-india-green/25 bg-verified-teal-50 px-3 py-1 text-xs font-semibold text-india-green-text">
+                <span className="h-1.5 w-1.5 rounded-full bg-india-green" aria-hidden="true" />
+                Open Source · MIT License · Independent Civic Tech
+              </div>
+
+              <h1 className="ab-in font-display text-4xl font-semibold leading-[1.12] tracking-tight text-ink-navy sm:text-5xl">
+                India&apos;s open-source welfare discovery platform
+              </h1>
+
+              <p className="ab-in text-base leading-relaxed text-slate-blue sm:text-lg">
+                We match citizens to central and state welfare schemes they qualify for — completely free, deterministically auditable, and open source. No government affiliation, no fees, and no AI black boxes.
+              </p>
+
+              <div className="ab-in flex flex-wrap gap-3 pt-1">
+                <Button href="/register" variant="primary" size="md">
+                  Check My Eligibility
+                </Button>
+                <Button
+                  href="https://github.com/Yojana-Saathi/Yojana-Saathi"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="outline"
+                  size="md"
+                >
+                  View on GitHub
+                </Button>
+              </div>
             </div>
 
-            <h1 className="ab-in font-display text-4xl font-semibold leading-[1.12] tracking-tight text-ink-navy sm:text-5xl">
-              India&apos;s open-source welfare discovery platform
-            </h1>
-
-            <p className="ab-in text-base leading-relaxed text-slate-blue sm:text-lg">
-              We match citizens to central and state welfare schemes they qualify for — completely free, deterministically auditable, and open source. No government affiliation, no fees, and no AI black boxes.
-            </p>
-
-            <div className="ab-in flex flex-wrap gap-3 pt-1">
-              <Button href="/register" variant="primary" size="md">
-                Check My Eligibility
-              </Button>
-              <Button
-                href="https://github.com/Yojana-Saathi/Yojana-Saathi"
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="outline"
-                size="md"
-              >
-                View on GitHub
-              </Button>
+            <div className="ab-in hidden md:flex h-36 w-36 shrink-0 items-center justify-center rounded-3xl border border-ink-navy/10 bg-warm-paper shadow-xs">
+              <AboutCivicSvg className="h-24 w-24" />
             </div>
           </div>
         </div>

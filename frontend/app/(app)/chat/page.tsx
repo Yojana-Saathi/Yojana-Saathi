@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { sendChatMessage, type ChatMessage } from "@/lib/api";
 import { FormattedMessage } from "@/components/ui/formatted-message";
+import { ChatBeaconSvg } from "@/components/ui/animated-topic-svgs";
 
 const starterCategories = [
   {
@@ -138,19 +139,22 @@ export default function ChatPage() {
             </div>
           </div>
 
-          {messages.length > 1 && (
-            <Button
-              onClick={handleClearChat}
-              variant="outline"
-              size="sm"
-              className="self-start sm:self-center bg-white/10 hover:bg-white/20 border-white/20 text-white font-semibold text-xs rounded-xl shadow-2xs transition-all flex items-center gap-1.5"
-            >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-              <span>Clear Conversation</span>
-            </Button>
-          )}
+          <div className="flex items-center gap-3">
+            {messages.length > 1 && (
+              <Button
+                onClick={handleClearChat}
+                variant="outline"
+                size="sm"
+                className="self-start sm:self-center bg-white/10 hover:bg-white/20 border-white/20 text-white font-semibold text-xs rounded-xl shadow-2xs transition-all flex items-center gap-1.5"
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                <span>Clear Conversation</span>
+              </Button>
+            )}
+            <ChatBeaconSvg className="hidden sm:block h-11 w-11" />
+          </div>
         </div>
       </div>
 

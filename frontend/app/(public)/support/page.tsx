@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import Link from "next/link";
+import { SupportHelpSvg } from "@/components/ui/animated-topic-svgs";
 
 const faqs = [
   {
@@ -79,12 +80,8 @@ export default function SupportPage() {
       <main className="flex-1 bg-gradient-to-b from-white to-warm-paper">
         <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="sp-hero text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-signal-orange/20 to-signal-orange/5 ring-1 ring-signal-orange/20">
-              <svg className="h-7 w-7 text-signal-orange" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3" />
-                <path d="M12 17h.01" />
-              </svg>
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-warm-paper ring-1 ring-ink-navy/10">
+              <SupportHelpSvg className="h-14 w-14" />
             </div>
             <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-navy sm:text-4xl">Support</h1>
             <p className="mt-2 text-base text-slate-blue max-w-md mx-auto">Get help using YojanaSaathi, report issues, or ask our community.</p>

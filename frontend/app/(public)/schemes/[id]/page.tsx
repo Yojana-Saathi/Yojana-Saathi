@@ -8,6 +8,7 @@ import { cleanSchemeTitle } from "@/lib/utils";
 import { fetchAllSchemes, sanitizeCurrency, type Scheme } from "@/lib/api";
 import { getCategoryInfo } from "@/lib/categories";
 import { YojanaBuffer } from "@/components/ui/yojana-buffer";
+import { SchemeDetailSvg } from "@/components/ui/animated-topic-svgs";
 
 export default function SchemeDetailPage() {
   const params = useParams();
@@ -113,19 +114,24 @@ export default function SchemeDetailPage() {
 
         {/* Header Card */}
         <div className="rounded-2xl border border-ink-navy/12 bg-surface-elevated p-6 sm:p-8 shadow-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className={`inline-flex rounded-full border px-3 py-0.5 text-xs font-semibold ${catInfo.badge}`}>
-              {catInfo.label}
-            </span>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className={`inline-flex rounded-full border px-3 py-0.5 text-xs font-semibold ${catInfo.badge}`}>
+                  {catInfo.label}
+                </span>
+              </div>
+
+              <h1 className="mt-4 font-display text-2xl font-semibold leading-tight text-ink-navy sm:text-4xl">
+                {title}
+              </h1>
+
+              <p className="mt-3 text-base leading-relaxed text-slate-blue">
+                {benefitSummary}
+              </p>
+            </div>
+            <SchemeDetailSvg className="hidden sm:block h-16 w-16 shrink-0" />
           </div>
-
-          <h1 className="mt-4 font-display text-2xl font-semibold leading-tight text-ink-navy sm:text-4xl">
-            {title}
-          </h1>
-
-          <p className="mt-3 text-base leading-relaxed text-slate-blue">
-            {benefitSummary}
-          </p>
 
           <div className="mt-6 grid gap-4 rounded-xl border border-ink-navy/10 bg-warm-paper p-4 sm:grid-cols-2">
             <div>

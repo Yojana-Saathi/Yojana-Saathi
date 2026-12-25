@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { listNotifications, markNotificationRead, type Notification } from "@/lib/api";
+import { NotificationsBellSvg } from "@/components/ui/animated-topic-svgs";
 
 const typeConfig: Record<string, { icon: React.ReactNode; color: string; bg: string }> = {
   new_match: {
@@ -106,15 +107,20 @@ export default function NotificationsPage() {
       <main className="flex-1 bg-gradient-to-b from-white to-warm-paper">
         <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
           <div className="nt-hero flex items-center justify-between">
-            <div>
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy sm:text-3xl">Notifications</h1>
-              <p className="mt-1 text-sm text-slate-blue">
-                {loading
-                  ? "Loading…"
-                  : unreadCount > 0
-                    ? `You have ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}`
-                    : "No unread notifications"}
-              </p>
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-ink-navy/10 bg-white shadow-xs">
+                <NotificationsBellSvg className="h-12 w-12" />
+              </div>
+              <div>
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-navy sm:text-3xl">Notifications</h1>
+                <p className="mt-1 text-sm text-slate-blue">
+                  {loading
+                    ? "Loading…"
+                    : unreadCount > 0
+                      ? `You have ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}`
+                      : "No unread notifications"}
+                </p>
+              </div>
             </div>
             {unreadCount > 0 && (
               <button onClick={markAllRead} className="text-sm font-semibold text-signal-orange hover:text-signal-orange-600 transition-colors">
