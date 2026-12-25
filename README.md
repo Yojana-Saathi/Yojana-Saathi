@@ -32,12 +32,12 @@ An intelligent, multi-agent welfare eligibility platform that turns a single cit
 
 ## 🎯 Executive Summary & Mission
 
-India administers over **3,000+ central and state welfare schemes** representing billions of dollars in annual budget allocations for agriculture, education, healthcare, housing, pensions, and social welfare. Despite guaranteed funding, **over ₹1,00,000+ Crore in benefits remain unclaimed every year** due to fragmentation, complex legalese, missing documentation, and discovery barriers.
+India administers over **4,700+ central and state welfare schemes** representing billions of dollars in annual budget allocations for agriculture, education, healthcare, housing, pensions, and social welfare. Despite guaranteed funding, **over ₹2,83,000 Cr+ in benefits remain unclaimed every year** due to fragmentation, complex legalese, missing documentation, and discovery barriers.
 
 **YojanaSaathi solves this at scale.** 
 
-By uniting a **100% deterministic Python eligibility rule engine** with a **zero-latency Groq AI assistant**, YojanaSaathi allows citizens to input their profile once and immediately receive:
-- **Instant Eligibility Matching**: Exact percentage match score computed against 1,000+ scheme rule definitions.
+By uniting a **100% deterministic Python eligibility rule engine** with a **verified 30-Q&A assistant + LLM plain-language layer**, YojanaSaathi allows citizens to input their profile once and immediately receive:
+- **Instant Eligibility Matching**: Exact percentage match score computed against **4,702** scheme rule definitions across all **28 States & 8 Union Territories**.
 - **Missing Document Gap Analysis**: Precise identification of missing credentials needed for 100% approval readiness.
 - **Automated Document OCR Vault**: Instant parameter extraction from Aadhaar, Income Certificates, and Ration Cards.
 - **Auto-Generated Application Letters**: One-click custom application letter generation tailored for issuing authorities.
