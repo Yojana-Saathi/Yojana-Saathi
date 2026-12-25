@@ -60,32 +60,44 @@ export function FAQ() {
               </p>
             </div>
 
-            {/* Large Editorial Sketches */}
+            {/* Real Citizen Editorial Photos */}
             <div className="grid grid-cols-2 gap-4 pt-2">
-              <div className="overflow-hidden rounded-2xl border border-ink-navy/12 bg-warm-paper p-3">
-                <img
-                  src="/assets/labour.png"
-                  alt="Sketch illustration of an Indian worker"
-                  width={260}
-                  height={320}
-                  loading="lazy"
-                  className="h-52 w-full object-contain mix-blend-multiply opacity-85"
-                />
-                <p className="mt-2 text-center text-xs font-semibold text-ink-navy">
-                  Workers &amp; Farmers
+              <div className="group overflow-hidden rounded-2xl border border-ink-navy/12 bg-surface-elevated shadow-xs">
+                <div className="relative h-52 w-full overflow-hidden bg-surface-muted">
+                  <img
+                    src="/assets/categories/agriculture.jpg"
+                    alt="Indian farmer standing in a sunlit crop field"
+                    width={260}
+                    height={208}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-navy/40 via-transparent to-transparent"
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="py-2.5 text-center text-xs font-semibold text-ink-navy">
+                  {lang === "hi" ? "श्रमिक और किसान" : "Workers & Farmers"}
                 </p>
               </div>
-              <div className="overflow-hidden rounded-2xl border border-ink-navy/12 bg-warm-paper p-3">
-                <img
-                  src="/assets/woman.png"
-                  alt="Sketch illustration of a mother with children"
-                  width={260}
-                  height={320}
-                  loading="lazy"
-                  className="h-52 w-full object-contain mix-blend-multiply opacity-85"
-                />
-                <p className="mt-2 text-center text-xs font-semibold text-ink-navy">
-                  Women &amp; Families
+              <div className="group overflow-hidden rounded-2xl border border-ink-navy/12 bg-surface-elevated shadow-xs">
+                <div className="relative h-52 w-full overflow-hidden bg-surface-muted">
+                  <img
+                    src="/assets/categories/women-child.jpg"
+                    alt="Indian mother and daughter smiling together"
+                    width={260}
+                    height={208}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-navy/40 via-transparent to-transparent"
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="py-2.5 text-center text-xs font-semibold text-ink-navy">
+                  {lang === "hi" ? "महिलाएँ और परिवार" : "Women & Families"}
                 </p>
               </div>
             </div>
