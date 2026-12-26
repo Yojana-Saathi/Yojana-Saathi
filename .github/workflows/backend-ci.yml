@@ -4,9 +4,6 @@ name: Backend CI
 # and push that touches the Backend/ directory.
 on:
   pull_request:
-    paths:
-      - "Backend/**"
-      - ".github/workflows/backend-ci.yml"
   push:
     branches: [main]
     paths:
