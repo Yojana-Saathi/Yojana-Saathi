@@ -81,10 +81,10 @@ Keep the first line under about 72 characters. Add detail in the commit body whe
 
 ## 6. API Contract Changes
 
-The backend Pydantic models in `Backend/models/` and the frontend TypeScript types in `frontend/app/lib/` are the source of truth for request and response shapes. If your change touches a field name, type, enum value, or endpoint shape:
+The backend Pydantic models in `Backend/models/` and the frontend TypeScript types in `frontend/lib/` are the source of truth for request and response shapes. If your change touches a field name, type, enum value, or endpoint shape:
 
 1. Update backend and frontend types in the same PR.
-2. Update the relevant docs in `Backend/BACKEND.md`, `frontend/FRONTEND.md`, or the [Wiki](https://github.com/Yojana-Saathi/Yojana-Saathi/wiki).
+2. Update the relevant docs in `Backend/BACKEND.md`, or the [Wiki](https://github.com/Yojana-Saathi/Yojana-Saathi/wiki).
 3. Flag the contract change clearly in the PR description.
 4. Add or update tests that prove both sides still agree.
 
@@ -104,11 +104,13 @@ python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+cd ..
 uvicorn Backend.main:app --reload --port 8000
 
 # Frontend, in a separate terminal
 cd frontend
 npm install
+cp .env.local.example .env.local
 npm run dev
 ```
 
@@ -117,10 +119,11 @@ Backend `.env` values used for full functionality:
 | Variable | Purpose |
 |---|---|
 | `SUPABASE_URL` | Supabase project API URL |
-| `SUPABASE_SERVICE_KEY` | Service role key for admin-level DB access; keep secret |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service role key for admin-level DB access; keep secret |
 | `SUPABASE_JWT_SECRET` | Decodes client JWTs on protected routes |
 | `INTERNAL_API_SECRET` | Validates incoming Supabase Edge Function callbacks |
-| `GEMINI_API_KEY` | Optional LLM polish; the app degrades gracefully without it |
+| `GROQ_API_KEY` | Optional LLM polish; the app degrades gracefully without it |
+| `OCR_SPACE_API_KEY` | Document text extraction |
 | `ALLOWED_ORIGINS` | CORS allowlist, comma-separated, never `*` |
 
 Frontend environment values:
@@ -159,7 +162,7 @@ Useful commands:
 python -m pytest Backend -q
 
 cd frontend
-npm run lint
+npx tsc --noEmit
 npm run build
 ```
 
