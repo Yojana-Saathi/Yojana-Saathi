@@ -40,3 +40,6 @@ out/
 .next/
 
 .vercel
+
+# Local AI assistant skills (keep out of public repo)
+.agents/
