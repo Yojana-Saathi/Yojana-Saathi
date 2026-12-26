@@ -1,3 +1,4 @@
+import hmac
 import jwt
 import httpx
 from dataclasses import dataclass
@@ -147,10 +148,23 @@ def get_current_user_client(
     return AuthenticatedUser(user_id=user_id, supabase=supabase)
 
 
+def get_token_claims(authorization: str | None) -> dict:
+    """Verify the bearer token (HS256 or ES256/RS256) and return its claims."""
+    token, _ = _decode_token(authorization)
+    # Signature, audience and expiry were already checked by _decode_token.
+    return jwt.decode(token, options={"verify_signature": False})
+
+
 def verify_internal_secret(x_internal_secret: str | None = Header(default=None)) -> None:
     """Dependency that validates an internal service-to-service secret header."""
     settings = get_settings()
-    if x_internal_secret != settings.internal_api_secret:
+    expected = settings.internal_api_secret
+    if not expected or expected == "placeholder_internal_api_secret":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Internal API secret is not configured"
+        )
+    if not hmac.compare_digest((x_internal_secret or "").encode(), expected.encode()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing internal API secret"

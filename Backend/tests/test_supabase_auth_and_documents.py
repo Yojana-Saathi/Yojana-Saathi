@@ -179,9 +179,9 @@ async def test_admin_endpoints_role_checks(unauthed_client, authed_client):
     assert resp.status_code == 403
     
     # Authenticated admin -> 200 Success
-    # We mock admin by using jwt header check with admin email
+    # Admin rights come only from server-controlled app_metadata
     import jwt
-    admin_token = jwt.encode({"sub": "admin_uuid", "email": "admin@yojanasaathi.in", "aud": "authenticated"}, "mock_jwt_secret", algorithm="HS256")
+    admin_token = jwt.encode({"sub": "admin_uuid", "app_metadata": {"is_admin": True}, "aud": "authenticated"}, "mock_jwt_secret", algorithm="HS256")
     resp = await authed_client.post(
         "/api/admin/schemes",
         json={
@@ -199,3 +199,29 @@ async def test_admin_endpoints_role_checks(unauthed_client, authed_client):
     )
     assert resp.status_code == 200
     assert resp.json()["status"] == "created"
+
+
+@pytest.mark.parametrize("claims", [
+    {"user_metadata": {"is_admin": True}},
+    {"email": "admin@yojanasaathi.in"},
+    {"app_metadata": {"is_admin": "false"}},
+])
+async def test_admin_rejects_untrusted_claims(unauthed_client, claims):
+    import jwt
+    token = jwt.encode({"sub": "u1", "aud": "authenticated", **claims}, "mock_jwt_secret", algorithm="HS256")
+    resp = await unauthed_client.post(
+        "/api/admin/schemes", json={}, headers={"Authorization": f"Bearer {token}"}
+    )
+    assert resp.status_code == 403
+
+
+def test_placeholder_internal_secret_is_refused(monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from Backend.core import auth
+
+    placeholder = "placeholder_internal_api_secret"
+    monkeypatch.setattr(auth, "get_settings", lambda: SimpleNamespace(internal_api_secret=placeholder))
+    with pytest.raises(HTTPException) as err:
+        auth.verify_internal_secret(placeholder)
+    assert err.value.status_code == 503
