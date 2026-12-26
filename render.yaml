@@ -2,7 +2,7 @@
 # Docs: https://render.com/docs/blueprint-spec
 #
 # Deploys the FastAPI service from the Docker image built by Backend/Dockerfile.
-# Secrets (GEMINI_API_KEY, SENTRY_DSN, REDIS_URL) are marked sync:false so Render
+# Secrets (GROQ_API_KEY, Supabase keys, SENTRY_DSN, REDIS_URL) are marked sync:false so Render
 # prompts for them in the dashboard instead of storing them in the repo.
 
 services:
@@ -32,17 +32,23 @@ services:
       - key: REDIS_URL
         sync: false
 
-      # --- LLM (Gemini) — optional; app degrades gracefully without a key. ---
+      # --- LLM (Groq), optional; app degrades gracefully without a key. ---
       - key: LLM_ENABLED
         value: "true"
-      - key: GEMINI_API_KEY
+      - key: GROQ_API_KEY
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.0-flash
-      - key: GEMINI_FALLBACK_MODEL
-        value: gemini-1.5-flash
-      - key: GEMINI_TIMEOUT_SECONDS
-        value: "8"
+
+      # --- Supabase, internal calls and OCR ---
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: OCR_SPACE_API_KEY
+        sync: false
 
       # --- Observability ---
       - key: SENTRY_DSN

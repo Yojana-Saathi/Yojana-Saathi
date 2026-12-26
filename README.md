@@ -141,7 +141,7 @@ cd frontend
 npm install
 
 # Environment Setup
-cp .env.example .env.local
+cp .env.local.example .env.local
 # Fill in NEXT_PUBLIC_API_URL=http://localhost:8000 and Supabase credentials
 
 # Start development server

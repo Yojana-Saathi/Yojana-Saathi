@@ -37,7 +37,7 @@ from .core.request_cache import RequestCache
 from .core.scheme_loader import load_schemes
 from .core.security import build_limiter, configure_cors
 from .core.supabase_client import get_service_role_client
-from .core.auth import AuthenticatedUser, get_current_user, get_current_user_client, verify_internal_secret
+from .core.auth import AuthenticatedUser, get_current_user, get_current_user_client, get_token_claims, verify_internal_secret
 from .llm.groq_client import GroqClient
 from .models.enums import ErrorCode, ProcessingStatus, GOV_ID_KEYS, Gender, Occupation, SocialCategory, DisabilityStatus, EducationLevel
 from .models.response_models import (
@@ -1124,13 +1124,11 @@ def _register_routes(app: FastAPI) -> None:
                 status_code=401,
                 content=_error_payload("Bearer token required", ErrorCode.INVALID_INPUT)
             )
-        token = authorization.split(" ")[1]
-        settings = get_settings()
         try:
-            payload = jwt.decode(token, settings.supabase_jwt_secret, algorithms=["HS256"], audience="authenticated")
-            app_meta = payload.get("app_metadata", {})
-            user_meta = payload.get("user_metadata", {})
-            is_admin = app_meta.get("is_admin") or user_meta.get("is_admin") or payload.get("email") == "admin@yojanasaathi.in"
+            payload = get_token_claims(authorization)
+            # app_metadata is server-controlled. user_metadata is editable by
+            # the user, so it must never grant privileges.
+            is_admin = (payload.get("app_metadata") or {}).get("is_admin") is True
             if not is_admin:
                 return JSONResponse(
                     status_code=403,

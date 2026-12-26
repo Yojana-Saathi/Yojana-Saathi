@@ -18,10 +18,15 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setBusy(true);
-    const redirectPath =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("redirect") || "/dashboard"
-        : "/dashboard";
+    // Only follow same-site redirects, so a crafted link can't send users away.
+    const requested = new URLSearchParams(window.location.search).get("redirect");
+    let redirectPath = "/dashboard";
+    if (requested?.startsWith("/")) {
+      const url = new URL(requested, window.location.origin);
+      if (url.origin === window.location.origin && !url.pathname.startsWith("//")) {
+        redirectPath = url.pathname + url.search + url.hash;
+      }
+    }
     const result = await signIn(email, password, redirectPath);
     setBusy(false);
     if (result.error) {
