@@ -1,5 +1,5 @@
 {
-  "name": "frontend",
+  "name": "yojana-saathi-frontend",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -11,7 +11,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "engines": {
     "node": ">=20.9.0"
   },
