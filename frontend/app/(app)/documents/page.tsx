@@ -573,7 +573,7 @@ export default function DocumentsPage() {
                   {/* For general ID cards like Aadhaar */}
                   {!["income_certificate", "caste_certificate", "disability_certificate"].includes(reviewingDoc.doc_type) && (
                     <div className="rounded-lg bg-warm-paper/50 p-3 text-xs text-slate-blue border border-ink-navy/5">
-                      ℹ️ Yolanda-Saathi has verified that the uploaded document's name and metadata match your profile details.
+                      ℹ️ YojanaSaathi has verified that the uploaded document&apos;s name and metadata match your profile details.
                     </div>
                   )}
 

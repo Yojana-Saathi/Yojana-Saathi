@@ -60,6 +60,24 @@ async def test_health_ok(client):
     assert body["agents_online"] == ["intake", "eligibility", "ranking", "docgap", "drafter", "document"]
 
 
+async def test_payload_size_middleware_invalid_content_length():
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+    from Backend.core.guardrails import PayloadSizeLimitMiddleware
+
+    mini_app = FastAPI()
+    mini_app.add_middleware(PayloadSizeLimitMiddleware)
+
+    @mini_app.get("/ping")
+    async def ping():
+        return {"ok": True}
+
+    async with AsyncClient(transport=ASGITransport(app=mini_app), base_url="http://test") as ac:
+        resp = await ac.get("/ping", headers={"Content-Length": "abc"})
+    assert resp.status_code == 400
+    assert resp.json()["error_code"] == "invalid_header"
+
+
 # ---------------------------------------------------------------------------
 # Intake — happy path
 # ---------------------------------------------------------------------------
