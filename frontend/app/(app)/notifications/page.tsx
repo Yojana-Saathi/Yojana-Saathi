@@ -157,10 +157,12 @@ export default function NotificationsPage() {
                 const cfg = typeConfig[n.type] || typeConfig.scheme_updated;
                 const payload = n.payload as Record<string, string> | undefined;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={n.id}
+                    aria-pressed={Boolean(n.read_at)}
                     className={cn(
-                      "nt-item flex items-start gap-4 rounded-xl border p-4 transition-all cursor-pointer",
+                      "nt-item flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal-orange focus-visible:ring-offset-2",
                       n.read_at
                         ? "border-ink-navy/10 bg-white hover:shadow-sm"
                         : "border-signal-orange/15 bg-gradient-to-r from-signal-orange/[0.02] to-white hover:shadow-sm"
@@ -187,7 +189,7 @@ export default function NotificationsPage() {
                       </div>
                       <p className="mt-1 text-sm text-slate-blue leading-relaxed">{payload?.message || ""}</p>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>

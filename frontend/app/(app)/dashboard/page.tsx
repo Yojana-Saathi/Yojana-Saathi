@@ -320,15 +320,14 @@ export default function DashboardPage() {
               valColor: "text-indigo-600",
               href: "/documents",
             },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className={cn(
-                "db-stat relative overflow-hidden rounded-2xl bg-white border border-slate-100 p-5 shadow-sm",
-                stat.href && "hover:shadow-md hover:border-slate-200 transition-all cursor-pointer group"
-              )}
-              onClick={stat.href ? () => window.location.href = stat.href! : undefined}
-            >
+          ].map((stat) => {
+            const cardClassName = cn(
+              "db-stat relative block overflow-hidden rounded-2xl bg-white border border-slate-100 p-5 shadow-sm",
+              stat.href &&
+                "hover:shadow-md hover:border-slate-200 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
+            );
+            const cardContent = (
+              <>
               <div className="flex items-start justify-between">
                 <div className={cn("flex h-9 w-9 items-center justify-center rounded-xl text-white", stat.iconBg)}>
                   {stat.icon}
@@ -339,8 +338,20 @@ export default function DashboardPage() {
               </div>
               <p className={cn("mt-3 text-2xl font-bold font-display", stat.valColor)}>{stat.value}</p>
               <p className="text-xs font-medium text-slate-500 mt-0.5">{stat.label}</p>
-            </div>
-          ))}
+              </>
+            );
+            // Cards that navigate are real links (Tab + Enter, client-side
+            // routing); plain stats stay plain divs.
+            return stat.href ? (
+              <Link key={stat.label} href={stat.href} className={cardClassName}>
+                {cardContent}
+              </Link>
+            ) : (
+              <div key={stat.label} className={cardClassName}>
+                {cardContent}
+              </div>
+            );
+          })}
         </div>
 
         {/* ── Two-column layout ───────────────────────────────────────────── */}
